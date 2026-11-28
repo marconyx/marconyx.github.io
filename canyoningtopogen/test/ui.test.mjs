@@ -2375,6 +2375,8 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
   const originalFetch = globalThis.fetch;
   const originalLocation = window.location;
   const originalParser = globalThis.DOMParser;
+  const originalImage = globalThis.Image;
+  const originalCreateElement = documentStub.createElement;
   const draft = JSON.stringify({ topo: { canyon_name: 'Gesicherter Entwurf', duration: 'alt', recommended_rope_length: 'Altes Seil', maximum_walk_length: 30, segments: [] } });
   const xml = '<topo canyon_name="Link"><segment type="WALK" length_in_meters="20"/></topo>';
   let serial = 0;
@@ -2637,12 +2639,27 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
       assert.equal(storage.get(key), draft);
       assert.equal(elementById('btn-save-oc').disabled, false);
     });
+    let delayPngLoad = false;
+    let pendingPngImage = null;
+    globalThis.Image = class {
+      set src(_) {
+        if (delayPngLoad) pendingPngImage = this;
+        else this.onload?.();
+      }
+    };
+    documentStub.createElement = (tag) => {
+      if (tag !== 'canvas') return originalCreateElement(tag);
+      const canvas = new FakeNode('canvas');
+      canvas.getContext = () => ({ fillStyle: '', fillRect() {}, drawImage() {} });
+      canvas.toBlob = (callback, type) => callback(new Blob(['synthetic-png'], { type }));
+      return canvas;
+    };
     const saveUrl = 'https://api.test/save?cap=synthetic';
     let saveRequest;
     const saveReady = await start(null, async (url, options) => {
       if (options?.method === 'POST') {
         saveRequest = [url, options];
-        return { ok: true, status: 204 };
+        return { ok: true, status: 201 };
       }
       return { ok: true, json: async () => ({
         canyon: { name: 'API-Name' },
@@ -2660,20 +2677,47 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
     const editedName = elementById('topo-name');
     editedName.value = 'Ungespeichert & <Topo>';
     editedName.listeners.get('input').at(-1)({ target: editedName });
+    const saveSnapshotJson = topoToJson(saveReady.state.topo);
     const saveHandler = elementById('btn-save-oc').listeners.get('click').at(-1);
-    await saveHandler();
-    test('Expliziter OC-Klick sendet das aktuelle XML ohne Credentials oder Redirects', () => {
+    delayPngLoad = true;
+    const savePromise = saveHandler();
+    editedName.value = 'Während des Uploads geändert';
+    editedName.listeners.get('input').at(-1)({ target: editedName });
+    pendingPngImage.onload();
+    await savePromise;
+    delayPngLoad = false;
+    test('Expliziter OC-Klick sendet multipart ohne Credentials oder Redirects', () => {
       assert.equal(requests.length, 2);
       assert.equal(saveRequest[0], saveUrl);
-      assert.deepEqual(saveRequest[1], {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/xml' },
-        body: topoToXml(saveReady.state.topo),
-        credentials: 'omit',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-      });
-      assert.match(saveRequest[1].body, /canyon_name="Ungespeichert &amp; &lt;Topo&gt;"/);
+      assert.equal(saveRequest[1].method, 'POST');
+      assert.deepEqual(saveRequest[1].headers, { Accept: 'application/json' });
+      assert.equal(saveRequest[1].credentials, 'omit');
+      assert.equal(saveRequest[1].redirect, 'error');
+      assert.equal(saveRequest[1].referrerPolicy, 'no-referrer');
+      assert.ok(saveRequest[1].body instanceof FormData);
+    });
+    const uploadedFiles = {
+      png: saveRequest[1].body.get('png'),
+      json: saveRequest[1].body.get('json'),
+      svg: saveRequest[1].body.get('svg'),
+    };
+    const uploadedPngText = await uploadedFiles.png.text();
+    const uploadedJsonText = await uploadedFiles.json.text();
+    const uploadedSvgText = await uploadedFiles.svg.text();
+    test('Multipart enthält PNG, JSON und SVG-Dateien aus demselben aktuellen Topo', () => {
+      assert.deepEqual(Object.keys(uploadedFiles), ['png', 'json', 'svg']);
+      assert.equal(uploadedFiles.png.type, 'image/png');
+      assert.equal(uploadedFiles.json.type, 'application/json');
+      assert.equal(uploadedFiles.svg.type, 'image/svg+xml;charset=utf-8');
+      assert.match(uploadedFiles.png.name, /\.png$/);
+      assert.match(uploadedFiles.json.name, /\.json$/);
+      assert.match(uploadedFiles.svg.name, /\.svg$/);
+      assert.equal(uploadedPngText, 'synthetic-png');
+      assert.equal(uploadedJsonText, saveSnapshotJson);
+      assert.match(uploadedSvgText, /Ungespeichert &amp; &lt;Topo&gt;/);
+      assert.doesNotMatch(uploadedSvgText, /Während des Uploads geändert/);
+      assert.doesNotMatch(uploadedJsonText, /tmpTopoSaveUrl|cap=synthetic/);
+      assert.doesNotMatch(uploadedSvgText, /tmpTopoSaveUrl|cap=synthetic/);
       assert.match(elementById('status').textContent, /Topo wurde bei OC gespeichert/);
     });
     let resolveSave;
@@ -2695,6 +2739,22 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
       assert.match(elementById('status').textContent, /Topo wurde bei OC gespeichert/);
       assert.equal(pendingSaveButton.disabled, false);
       assert.equal(pendingSave.state.topo.canyon_name, 'Wird bearbeitet');
+    });
+    const renderRace = await start(null, async (url, options) => options?.method === 'POST'
+      ? { ok: true, status: 201 }
+      : ({ ok: true, json: async () => ({ name: 'Raster-Race', tmpTopoSaveUrl: saveUrl }) }),
+    'https://api.test/metadata');
+    delayPngLoad = true;
+    const postsBeforeRenderRace = requests.filter(([, options]) => options?.method === 'POST').length;
+    const renderRaceSave = elementById('btn-save-oc').listeners.get('click').at(-1)();
+    elementById('btn-new-empty').dispatch('click');
+    pendingPngImage.onload();
+    await renderRaceSave;
+    delayPngLoad = false;
+    test('Topo-Wechsel während PNG-Rasterisierung verhindert einen veralteten Upload', () => {
+      assert.equal(requests.filter(([, options]) => options?.method === 'POST').length, postsBeforeRenderRace);
+      assert.equal(elementById('btn-save-oc').disabled, true);
+      assert.deepEqual(renderRace.state.topo.segments, []);
     });
     const statusBeforeContextSwitch = await start(null, async (url, options) => options?.method === 'POST'
       ? { ok: true, status: 200 }
@@ -2749,6 +2809,35 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
       assert.match(elementById('status').textContent, /HTTP 403/);
       assert.doesNotMatch(elementById('status').textContent, /cap=synthetic|api\.test/);
       assert.equal(failedSave.state.topo.canyon_name, 'API');
+    });
+    const unauthorizedSave = await start(null, async (url, options) => options?.method === 'POST'
+      ? { ok: false, status: 401 }
+      : ({ ok: true, json: async () => ({ name: 'API', tmpTopoSaveUrl: saveUrl }) }),
+    'https://api.test/metadata');
+    await elementById('btn-save-oc').listeners.get('click').at(-1)();
+    test('401 bleibt ein Fehler; der Client hängt kein nicht bestätigtes Bearer-Token an', () => {
+      const request = requests.find(([, options]) => options?.method === 'POST')[1];
+      assert.deepEqual(request.headers, { Accept: 'application/json' });
+      assert.match(elementById('status').textContent, /HTTP 401/);
+      assert.doesNotMatch(JSON.stringify(request.headers), /authorization/i);
+      assert.equal(unauthorizedSave.state.topo.canyon_name, 'API');
+    });
+    const rejectedSave = await start(null, async (url, options) => options?.method === 'POST'
+      ? {
+          ok: false,
+          status: 422,
+          json: async () => ({
+            message: 'contains a secret URL that must not be shown',
+            errors: { json: ['contains private content'] },
+          }),
+        }
+      : ({ ok: true, json: async () => ({ name: 'API', tmpTopoSaveUrl: saveUrl }) }),
+    'https://api.test/metadata');
+    await elementById('btn-save-oc').listeners.get('click').at(-1)();
+    test('422 zeigt nur bekannte Upload-Feldnamen und nie untrusted Servertexte', () => {
+      assert.match(elementById('status').textContent, /HTTP 422.*json/i);
+      assert.doesNotMatch(elementById('status').textContent, /secret URL|private content/);
+      assert.equal(rejectedSave.state.topo.canyon_name, 'API');
     });
     const failedNetworkSave = await start(null, async (url, options) => options?.method === 'POST'
       ? (() => { throw new Error('https://api.test/save?cap=secret'); })()
@@ -2826,6 +2915,8 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
     globalThis.fetch = originalFetch;
     window.location = originalLocation;
     globalThis.DOMParser = originalParser;
+    globalThis.Image = originalImage;
+    documentStub.createElement = originalCreateElement;
   }
 }
 

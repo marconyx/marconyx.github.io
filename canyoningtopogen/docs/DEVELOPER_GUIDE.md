@@ -180,22 +180,38 @@ temporäres Speicherziel bereit. Die App akzeptiert es nur als HTTPS-URL ohne
 Credentials, mit demselben Origin wie die geladene API und ohne Fragment.
 Die URL bleibt in einer privaten Modulvariable und gehört nicht zu `state`,
 Undo-Snapshots, `localStorage` oder Exportdaten. Der Button **Auf OC speichern**
-ist sonst deaktiviert. Sein Handler baut erst beim expliziten Klick
-`topoToXml(state.topo)` und sendet genau diesen Text als POST-Body mit
-`Content-Type: application/xml`, ohne Cookies oder Redirects. Nur ein
-erfolgreicher HTTP-Status setzt eine Erfolgsmeldung; Fehler enthalten keine
-Ziel-URL. Die CORS-Policy des API-/Save-Servers muss den Seiten-Origin, POST
-und den Content-Type-Header zulassen.
+ist sonst deaktiviert. Beim Klick kopiert `saveToOc()` das normalisierte Modell
+und die relevanten Ansichtsoptionen in einen Snapshot. Daraus entstehen JSON
+via `topoToJson`, SVG via `layoutTopo`/`renderTopoSvg` und PNG via
+`svgToPngBlob`. Die drei Dateien werden als `png`, `json` und `svg` mit
+Dateinamen aus dem Canyon-Namen in ein `FormData` eingefügt. `fetch` setzt den
+`multipart/form-data`-Boundary selbst; deshalb darf der Code den
+`Content-Type`-Header nicht manuell setzen. Der Request sendet
+`Accept: application/json`, aber keine Browser-Cookies oder Redirects. Ein
+Topo-Edit, der während der PNG-Rasterisierung stattfindet, beeinflusst die
+bereits erstellte JSON-/SVG-Datei nicht: alle Teile stammen aus demselben
+Snapshot.
 
-Die öffentliche OpenCanyon-Hilfe enthält keinen vollständigen Vertrag für
-diesen Save-Endpunkt. Die Clientimplementierung folgt der bereitgestellten
-Semantik (`tmpTopoSaveUrl`, POST, XML-Topo); `application/xml` und ein beliebiger
-2xx-Status sind die hier verwendete Request-/Erfolgsvereinbarung, keine
-Behauptung über weitere Serverantwortfelder. Teste Änderungen ausschließlich
-mit lokalen synthetischen Zielen, niemals mit einer echten signierten URL.
-Jeder Topo-Kontextwechsel verwirft die alte Save-URL. Undo/Redo innerhalb
-desselben Kontexts darf sie behalten; während eines Requests blockiert ein
-In-Flight-Flag parallele POSTs und es gibt keinen automatischen Retry.
+Das vom Nutzer bereitgestellte Postman-Beispiel zeigte diese drei Datei-Parts,
+`Accept: application/json`, HTTP 201 sowie eine JSON-Antwort mit `id`, `png`,
+`json` und `svg`. Die App benötigt oder persistiert diese Antwortfelder nicht
+und behandelt jeden 2xx-Status als Erfolg. Das Beispiel enthält eine
+Bearer-Auth-Zeile, aber es ist nicht bestätigt, ob das kurzlebige
+`tmpTopoSaveUrl` sie ersetzt. Die App fügt daher kein erfundenes Token hinzu;
+bei 401 wird der HTTP-Status angezeigt und die Auth-Anforderung muss vom
+API-Anbieter geklärt werden. 422-Antworten werden nicht als HTML oder
+ungeprüfter Text angezeigt: die App extrahiert höchstens die bekannten
+Feldnamen `png`, `json` und `svg` aus einem JSON-`errors`-Objekt. Unbekannte
+Antwortinhalte, URLs und Feldwerte bleiben verborgen.
+
+Dieses Beispiel ist noch kein Nachweis für CORS oder tatsächliche
+Serverakzeptanz im Browser. Der API-/Save-Server muss den Seiten-Origin,
+Multipart-POST und die JSON-Antwort per CORS zulassen. Teste Änderungen
+ausschließlich mit lokalen synthetischen Zielen, niemals mit einer echten
+signierten URL. Jeder Topo-Kontextwechsel verwirft die alte Save-URL.
+Undo/Redo innerhalb desselben Kontexts darf sie behalten; während eines
+Requests blockiert ein In-Flight-Flag parallele POSTs und es gibt keinen
+automatischen Retry.
 
 Für den API-Aufruf gelten Browser-Sicherheitsregeln: absolute oder relative
 HTTP(S)-URL, keine URL-Zugangsdaten, keine Credentials/Browser-Cookies, keine

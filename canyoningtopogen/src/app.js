@@ -32,21 +32,21 @@ import {
   normalizeTopo,
   parseSegmentShortcutList,
   validateTopo,
-} from './model.js?v=0.29';
-import { topoFromJson, topoToJson } from './io-json.js?v=0.29';
-import { createRandomTopo } from './random-topo.js?v=0.29';
-import { topoFromXml, topoToXml } from './io-xml.js?v=0.29';
-import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.29';
-import { layoutTopo, worldToLocal } from './layout.js?v=0.29';
-import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.29';
-import { SYMBOLS, symbolOptions } from './symbols.js?v=0.29';
+} from './model.js?v=0.30';
+import { topoFromJson, topoToJson } from './io-json.js?v=0.30';
+import { createRandomTopo } from './random-topo.js?v=0.30';
+import { topoFromXml, topoToXml } from './io-xml.js?v=0.30';
+import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.30';
+import { layoutTopo, worldToLocal } from './layout.js?v=0.30';
+import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.30';
+import { SYMBOLS, symbolOptions } from './symbols.js?v=0.30';
 import {
   downloadBlob,
   downloadText,
   printSvg,
   slugify,
   svgToPngBlob,
-} from './exporters.js?v=0.29';
+} from './exporters.js?v=0.30';
 import {
   AI_PROVIDERS,
   LOCAL_PROXY_PORT,
@@ -62,12 +62,12 @@ import {
   providerById,
   providerStatusText,
   saveAiSettings,
-} from './ai.js?v=0.29';
-import { isPdfFile, openPdf } from './pdf.js?v=0.29';
-import { initPanelSections } from './panel-sections.js?v=0.29';
-import { initAiLock } from './ai-lock.js?v=0.29';
-import { initResponsive } from './responsive.js?v=0.29';
-import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.29';
+} from './ai.js?v=0.30';
+import { isPdfFile, openPdf } from './pdf.js?v=0.30';
+import { initPanelSections } from './panel-sections.js?v=0.30';
+import { initAiLock } from './ai-lock.js?v=0.30';
+import { initResponsive } from './responsive.js?v=0.30';
+import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.30';
 import {
   DEFAULT_LANGUAGE,
   applyStaticTranslations,
@@ -78,7 +78,7 @@ import {
   translatePromptHint,
   translatePromptLabel,
   translateSymbolLabel,
-} from './i18n.js?v=0.29';
+} from './i18n.js?v=0.30';
 
 const STORAGE_KEY = 'canyon-topo-generator/state/v1';
 
@@ -1285,7 +1285,7 @@ function shortListErrors(error, context) {
 
 async function loadExample() {
   try {
-    const response = await fetch('examples/my-canyon-inferiore.json?v=0.29');
+    const response = await fetch('examples/my-canyon-inferiore.json?v=0.30');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const topo = topoFromJson(await response.text());
     pushHistory();
@@ -1590,11 +1590,11 @@ function syncTopoFields() {
 }
 
 /**
- * Sendet das aktuelle Modell nur nach explizitem Klick an das kurzlebige
- * Schreibziel aus der API-Antwort. Der Request enthält ausschließlich das
- * XML-Topo; Redirects und Browser-Credentials sind deaktiviert. Ein
- * Generationszähler verhindert, dass die Antwort den Status eines inzwischen
- * gewechselten Topos verfälscht.
+ * Erstellt aus einem Modell-/Ansichts-Snapshot die drei von OC erwarteten
+ * Dateien und lädt sie nur nach explizitem Klick zum kurzlebigen API-Ziel.
+ * FormData setzt den Multipart-Boundary selbst; Browser-Credentials und
+ * Redirects bleiben deaktiviert. Der Generationszähler verwirft Uploads, die
+ * durch einen Topo-Wechsel schon während der PNG-Rasterisierung veraltet sind.
  */
 async function saveToOc() {
   if (!ocSaveUrl) {
@@ -1605,22 +1605,75 @@ async function saveToOc() {
 
   const target = ocSaveUrl;
   const generation = ocSaveGeneration;
-  const body = topoToXml(state.topo);
   ocSaveInFlight = true;
   refreshOcSaveButton();
   setStatusKey('status.oc_save_saving');
   try {
+    let formData;
+    try {
+      const topoSnapshot = cloneTopo(state.topo);
+      const viewSnapshot = { ...state.view };
+      const layout = layoutTopo(topoSnapshot, {
+        layout: viewSnapshot.layout,
+        paper: viewSnapshot.paper,
+      });
+      const svgText = renderTopoSvg(topoSnapshot, layout, {
+        theme: viewSnapshot.theme,
+        paper: viewSnapshot.paper,
+        language: viewSnapshot.language,
+      });
+      const jsonText = topoToJson(topoSnapshot);
+      const fileBase = slugify(topoSnapshot.canyon_name);
+      const pngBlob = await svgToPngBlob(svgText, 2);
+      formData = new FormData();
+      formData.append('png', pngBlob, `${fileBase}.png`);
+      formData.append('json', new Blob([jsonText], { type: 'application/json' }), `${fileBase}.json`);
+      formData.append(
+        'svg',
+        new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' }),
+        `${fileBase}.svg`,
+      );
+    } catch {
+      if (generation === ocSaveGeneration) setStatusKey('status.oc_save_prepare_error');
+      return;
+    }
+    if (generation !== ocSaveGeneration) return;
+
     const response = await fetch(target, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/xml' },
-      body,
+      headers: { Accept: 'application/json' },
+      body: formData,
       credentials: 'omit',
       redirect: 'error',
       referrerPolicy: 'no-referrer',
     });
     if (generation !== ocSaveGeneration) return;
     if (!response.ok) {
-      setStatusKey('status.oc_save_http_error', { status: response.status });
+      if (response.status === 422) {
+        let fields = [];
+        try {
+          const errorData = await response.json();
+          const allowedFields = new Set(['png', 'json', 'svg']);
+          fields = [...new Set(
+            Object.keys(errorData?.errors || {})
+              .flatMap((field) => field.split('.'))
+              .filter((field) => allowedFields.has(field)),
+          )];
+        } catch {
+          // A non-JSON validation response still reports its HTTP status below.
+        }
+        if (generation !== ocSaveGeneration) return;
+        if (fields.length) {
+          setStatusKey('status.oc_save_validation_error', {
+            status: response.status,
+            fields: ['png', 'json', 'svg'].filter((field) => fields.includes(field)).join(', '),
+          });
+        } else {
+          setStatusKey('status.oc_save_http_error', { status: response.status });
+        }
+      } else {
+        setStatusKey('status.oc_save_http_error', { status: response.status });
+      }
       return;
     }
     setStatusKey('status.oc_save_success');

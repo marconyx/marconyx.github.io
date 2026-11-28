@@ -636,12 +636,26 @@ export const MESSAGES = {
     fr: 'Topo enregistré sur OC.', it: 'Topo salvato su OC.',
     es: 'Topo guardado en OC.',
   },
+  'status.oc_save_prepare_error': {
+    de: 'Die Upload-Dateien konnten nicht erzeugt werden.',
+    en: 'The upload files could not be generated.',
+    fr: 'Les fichiers à téléverser n’ont pas pu être générés.',
+    it: 'Impossibile generare i file da caricare.',
+    es: 'No se pudieron generar los archivos para subir.',
+  },
   'status.oc_save_http_error': {
     de: 'OC-Speichern fehlgeschlagen (HTTP {status}).',
     en: 'Saving to OC failed (HTTP {status}).',
     fr: 'Échec de l’enregistrement sur OC (HTTP {status}).',
     it: 'Salvataggio su OC non riuscito (HTTP {status}).',
     es: 'Error al guardar en OC (HTTP {status}).',
+  },
+  'status.oc_save_validation_error': {
+    de: 'OC hat Upload-Felder abgelehnt (HTTP {status}): {fields}.',
+    en: 'OC rejected upload fields (HTTP {status}): {fields}.',
+    fr: 'OC a refusé des champs de téléversement (HTTP {status}) : {fields}.',
+    it: 'OC ha rifiutato i campi caricati (HTTP {status}): {fields}.',
+    es: 'OC rechazó campos de carga (HTTP {status}): {fields}.',
   },
   'status.oc_save_network_error': {
     de: 'OC-Speichern fehlgeschlagen: Netzwerk, CORS oder abgelaufene Speicheradresse prüfen.',

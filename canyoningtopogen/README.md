@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.29`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.30`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -266,17 +266,22 @@ die App **Auf OC speichern**, sofern der Wert eine HTTPS-Adresse ohne
 Zugangsdaten ist und denselben Origin wie die geladene API verwendet. Die
 Adresse wird als kurzlebiges Schreibrecht nur im Arbeitsspeicher gehalten:
 Sie wird weder im Autosave noch in Topo-Exporten oder Statusmeldungen abgelegt.
-Erst ein ausdrücklicher Klick sendet das aktuelle Topo als XML-Request-Body
-mit `Content-Type: application/xml` per POST an dieses Ziel. Weiterleitungen
-und Browser-Credentials sind deaktiviert; ein HTTP-Erfolg wird nur bei einem
-2xx-Status gemeldet. Der API-Server muss den Browser-Origin für POST und den
-Header `Content-Type` per CORS erlauben. Die öffentliche OpenCanyon-Hilfe
-beschreibt keinen vollständigen Save-API-Vertrag; diese Clientseite folgt dem
-von der API-Antwort bereitgestellten temporären Ziel und der in dieser App
-festgelegten XML-Übertragung. Ein abgelaufenes Ziel muss über einen neuen
-API-Link geladen werden. Neue, importierte oder anderweitig ersetzte Topos
-verlieren das Ziel, damit nicht versehentlich ein anderes Topo gespeichert
-wird. Es gibt keinen automatischen Aufruf und keinen Retry.
+Erst ein ausdrücklicher Klick sendet einen `multipart/form-data`-POST mit den
+Dateifeldern `png`, `json` und `svg` an dieses Ziel. Alle Dateien werden aus
+demselben Topo-Snapshot erzeugt; der Browser setzt den Multipart-Boundary-Header
+selbst. Der Request akzeptiert JSON-Antworten (`Accept: application/json`),
+verwendet keine Browser-Credentials und folgt keinen Redirects. Die
+OpenCanyon-Postman-Beispielantwort war HTTP 201 mit JSON-Feldern `id`, `png`,
+`json` und `svg`; die App behandelt jeden 2xx-Status als Erfolg und speichert
+die Antwortfelder nicht. 422-Fehler zeigen nur bekannte Upload-Feldnamen aus
+der Servervalidierung, niemals ungeprüften Response-Text oder URLs. Der
+API-Server muss den Browser-Origin für POST und Multipart per CORS erlauben.
+Ein Postman-Beispiel bestätigt das Uploadformat, aber weder die Authentisierung
+der temporären URL noch die Serverannahme in einem echten Browser. Es wird kein
+Bearer-Token angehängt. Ein abgelaufenes Ziel muss über einen neuen API-Link
+geladen werden. Neue, importierte oder anderweitig ersetzte Topos verlieren
+das Ziel, damit nicht versehentlich ein anderes Topo gespeichert wird. Es gibt
+keinen automatischen Aufruf und keinen Retry.
 
 ## Repository
 

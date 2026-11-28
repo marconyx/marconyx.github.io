@@ -1,7 +1,7 @@
 /**
  * Import/Export im Canyon-Explore-JSON-Format (verlustfreier Round-Trip).
  */
-import { normalizeTopo } from './model.js?v=0.29';
+import { normalizeTopo } from './model.js?v=0.30';
 
 /**
  * Baut das JSON-Objekt in der Feldreihenfolge des Originalformats.
