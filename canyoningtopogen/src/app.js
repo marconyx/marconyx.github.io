@@ -32,21 +32,21 @@ import {
   normalizeTopo,
   parseSegmentShortcutList,
   validateTopo,
-} from './model.js?v=0.31';
-import { topoFromJson, topoToJson } from './io-json.js?v=0.31';
-import { createRandomTopo } from './random-topo.js?v=0.31';
-import { topoFromXml, topoToXml } from './io-xml.js?v=0.31';
-import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.31';
-import { layoutTopo, worldToLocal } from './layout.js?v=0.31';
-import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.31';
-import { SYMBOLS, symbolOptions } from './symbols.js?v=0.31';
+} from './model.js?v=0.32';
+import { topoFromJson, topoToJson } from './io-json.js?v=0.32';
+import { createRandomTopo } from './random-topo.js?v=0.32';
+import { topoFromXml, topoToXml } from './io-xml.js?v=0.32';
+import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.32';
+import { layoutTopo, worldToLocal } from './layout.js?v=0.32';
+import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.32';
+import { SYMBOLS, symbolOptions } from './symbols.js?v=0.32';
 import {
   downloadBlob,
   downloadText,
   printSvg,
   slugify,
   svgToPngBlob,
-} from './exporters.js?v=0.31';
+} from './exporters.js?v=0.32';
 import {
   AI_PROVIDERS,
   LOCAL_PROXY_PORT,
@@ -62,12 +62,12 @@ import {
   providerById,
   providerStatusText,
   saveAiSettings,
-} from './ai.js?v=0.31';
-import { isPdfFile, openPdf } from './pdf.js?v=0.31';
-import { initPanelSections } from './panel-sections.js?v=0.31';
-import { initAiLock } from './ai-lock.js?v=0.31';
-import { initResponsive } from './responsive.js?v=0.31';
-import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.31';
+} from './ai.js?v=0.32';
+import { isPdfFile, openPdf } from './pdf.js?v=0.32';
+import { initPanelSections } from './panel-sections.js?v=0.32';
+import { initAiLock } from './ai-lock.js?v=0.32';
+import { initResponsive } from './responsive.js?v=0.32';
+import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.32';
 import {
   DEFAULT_LANGUAGE,
   applyStaticTranslations,
@@ -78,7 +78,7 @@ import {
   translatePromptHint,
   translatePromptLabel,
   translateSymbolLabel,
-} from './i18n.js?v=0.31';
+} from './i18n.js?v=0.32';
 
 const STORAGE_KEY = 'canyon-topo-generator/state/v1';
 
@@ -1285,7 +1285,7 @@ function shortListErrors(error, context) {
 
 async function loadExample() {
   try {
-    const response = await fetch('examples/my-canyon-inferiore.json?v=0.31');
+    const response = await fetch('examples/my-canyon-inferiore.json?v=0.32');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const topo = topoFromJson(await response.text());
     pushHistory();
@@ -1344,12 +1344,14 @@ async function loadSource(source, hasApi) {
 }
 
 /**
- * Übernimmt ein optional eingebettetes Topo und geprüfte Canyon-Metadaten.
+ * Übernimmt ein verlinktes oder eingebettetes Topo und Canyon-Metadaten.
  *
  * Ein Root-`topo` wird nur dann als Nutzdaten importiert, wenn es ein Objekt
  * mit `segments` als Array ist. Der vorhandene JSON-Importer normalisiert es
  * vor jeder Zustandsänderung; OC-Topo-Metadatenobjekte ohne Segmente werden
- * ignoriert. Anschliessend werden die Canyon-Metadaten aus `canyon` (oder
+ * ignoriert. Eine vorhandene `topo.jsonUrl` (alternativ Root-`jsonUrl`)
+ * hat Vorrang vor einem eingebetteten Topo und wird relativ zur API-URL
+ * aufgelöst. Anschliessend werden die Canyon-Metadaten aus `canyon` (oder
  * direkt aus der Antwort) validiert und über das importierte Topo gelegt.
  * Fehlende Felder bleiben erhalten, `null` leert Textfelder und ein ungültiger
  * Wert verwirft die gesamte Antwort. Nutztexte werden nur als Text gerendert.
@@ -1398,7 +1400,8 @@ async function loadApiMetadata(apiUrl) {
       throw new Error(t(lang(), 'api_source.invalid_data'));
     }
     const responseData = data;
-    if (Object.hasOwn(responseData, 'topo') && responseData.topo &&
+    const rawJsonUrl = responseData.topo?.jsonUrl ?? responseData.jsonUrl ?? null;
+    if (rawJsonUrl === null && Object.hasOwn(responseData, 'topo') && responseData.topo &&
         typeof responseData.topo === 'object' && !Array.isArray(responseData.topo) &&
         Object.hasOwn(responseData.topo, 'segments')) {
       if (!Array.isArray(responseData.topo.segments)) {
@@ -1436,7 +1439,7 @@ async function loadApiMetadata(apiUrl) {
     }
     patch = {};
     const mappingFields = ['name', 'time_trip', 'ropes', 'max_descent', 'last_update_date'];
-    if (!importedTopo && !mappingFields.some((field) => Object.hasOwn(data, field))) {
+    if (rawJsonUrl === null && !importedTopo && !mappingFields.some((field) => Object.hasOwn(data, field))) {
       throw new Error(t(lang(), 'api_source.missing_fields'));
     }
     for (const [field, target] of [['name', 'canyon_name'], ['time_trip', 'duration'], ['ropes', 'recommended_rope_length']]) {
@@ -1469,6 +1472,48 @@ async function loadApiMetadata(apiUrl) {
         throw new Error(t(lang(), 'api_source.invalid_data'));
       }
       patch.maximum_walk_length = Number(value);
+    }
+    if (rawJsonUrl !== null) {
+      let jsonUrl;
+      try {
+        if (typeof rawJsonUrl !== 'string' || !rawJsonUrl.trim()) throw new Error();
+        jsonUrl = new URL(rawJsonUrl, url);
+        if (!['http:', 'https:'].includes(jsonUrl.protocol) || jsonUrl.username || jsonUrl.password ||
+            (page.protocol === 'https:' && jsonUrl.protocol !== 'https:')) throw new Error();
+      } catch {
+        throw new Error(t(lang(), 'api_topo.invalid_url'));
+      }
+      let topoResponse;
+      try {
+        topoResponse = await fetch(jsonUrl.href, {
+          credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+        });
+      } catch {
+        throw new Error(t(lang(), 'api_topo.network_error'));
+      }
+      if (!sourcePending) return;
+      if (!topoResponse.ok) throw new Error(t(lang(), 'api_topo.http_error', { status: topoResponse.status }));
+      let topoData;
+      try {
+        topoData = await topoResponse.json();
+      } catch {
+        throw new Error(t(lang(), 'api_topo.invalid_json'));
+      }
+      if (!sourcePending) return;
+      if (!topoData || typeof topoData !== 'object' || Array.isArray(topoData) ||
+          !Array.isArray(topoData.segments) || topoData.segments.some((segment) =>
+            !segment || typeof segment !== 'object' || Array.isArray(segment) ||
+            typeof segment.type !== 'string' || !segment.type.trim() ||
+            (segment.elements != null && (!Array.isArray(segment.elements) ||
+              segment.elements.some((element) => !element || typeof element !== 'object' || Array.isArray(element)))))) {
+        throw new Error(t(lang(), 'api_topo.invalid_data'));
+      }
+      try {
+        importedTopo = topoFromJson(topoData);
+      } catch (error) {
+        if (error instanceof RemovedSegmentError) throw new Error(t(lang(), 'api_topo.removed_weir', { index: error.index }));
+        throw new Error(t(lang(), 'api_topo.invalid_data'));
+      }
     }
   } catch (error) {
     if (!sourcePending) return;

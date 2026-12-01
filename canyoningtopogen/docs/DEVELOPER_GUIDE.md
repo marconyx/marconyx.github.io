@@ -135,7 +135,8 @@ wird nicht in den Autosave übernommen.
 beide Schreibweisen der API-Option gesetzt sind, hat `apiURL` Vorrang. Ein
 `source`-Wert muss auf eine XML-Datei desselben Origins zeigen. Bei
 `source` plus API lädt die App zuerst dieses XML und legt anschließend die
-API-Metadaten darüber; Segmentdaten und andere XML-Inhalte bleiben bestehen.
+API-Metadaten darüber. Enthält die API ein Topo, ersetzt dieses das XML-Topo
+vor der Metadatenübernahme; andernfalls bleiben die XML-Inhalte bestehen.
 
 Die API kann Metadaten direkt oder unter `canyon` liefern. Zusätzlich kann
 sie das vollständige Topo direkt unter `topo` als JSON-Objekt mit
@@ -174,12 +175,26 @@ Mutation geprüft und als Text behandelt, nie als HTML.
 
 Nur ein Root-`topo`-Objekt, das ein `segments`-Array enthält, gilt als
 Topo-Dokument. Ein `topo`-Metadatenobjekt ohne Segmente (z. B. mit `title`,
-`xmlUrl` oder `svgUrl`) bleibt unbeachtet; JSON-Strings und `jsonUrl`-Links
-werden nicht geparst oder nachgeladen. Ist `segments` vorhanden, aber kein
+`xmlUrl` oder `svgUrl`) bleibt ohne `jsonUrl` unbeachtet; JSON-Strings werden
+nicht geparst. Ist `segments` vorhanden, aber kein
 Array, wird die ganze API-Antwort abgewiesen. So kann eine fehlerhafte
 Einbettung weder ein leeres Topo vortäuschen noch teilweise Metadaten ändern.
 Ohne eingebettetes Topo bleibt der bisherige Pfad unverändert: `source`-XML
 bleibt die Zeichenfläche und erhält die gemappten Metadaten.
+
+Die API kann stattdessen eine JSON-Datei unter `topo.jsonUrl` oder Root-`jsonUrl`
+angeben. Nicht-null `topo.jsonUrl` hat Vorrang vor Root-`jsonUrl` und eine
+angegebene URL hat Vorrang vor eingebetteten Segmenten. `null` und fehlende
+Felder bedeuten keine URL; leere oder ungültige Werte sind Fehler. `new URL`
+löst relative Adressen gegen die aufgerufene API-URL auf. Es gelten HTTP(S),
+keine Zugangsdaten, keine HTTPS-zu-HTTP-Abstufung, keine Browser-Credentials
+oder Redirects; Cross-Origin-JSON benötigt CORS. Die Antwort muss ein
+Topo-Objekt mit `segments`-Array und gültigen Segmentstrukturen sein und wird
+über `topoFromJson` normalisiert. HTTP-, Netzwerk-, JSON- und Strukturfehler
+verwerfen die gesamte API-Übernahme ohne URLs oder Servertexte im Status. Auch
+beim zweiten Fetch schützt `sourcePending` vor verspätetem Überschreiben der
+Benutzereingaben. Das URL-Schreibrecht und die JSON-Adresse werden nicht in
+Topo-Modell, Autosave oder Exporte übernommen.
 
 Während eines Link-Loads hat die erste Benutzerinteraktion Vorrang: verspätete
 Antworten werden verworfen. Link-Sitzungen überschreiben den bisherigen

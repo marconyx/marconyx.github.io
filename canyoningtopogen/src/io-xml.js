@@ -8,7 +8,7 @@
  *  - null-Werte      : Attribut wird weggelassen
  *  - unbekannte Felder: als JSON im Attribut `extra`
  */
-import { normalizeTopo } from './model.js?v=0.31';
+import { normalizeTopo } from './model.js?v=0.32';
 
 const ROOT_NUMBER_FIELDS = [
   'maximum_walk_length',

@@ -2649,6 +2649,107 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
       assert.equal(inlineSource.state.topo.canyon_name, 'Link');
       assert.equal(inlineSource.state.topo.segments[0].length_in_meters, 20);
     });
+    const jsonFileUrl = 'https://api.test/v1/files/topo.json?token=safe%2Fvalue%2Btest&part=1';
+    const linked = await start(null, async (url) => url === jsonFileUrl
+      ? json(inlineTopo)()
+      : json({
+        canyon: { name: 'JSON API', time_trip: 25 },
+        topo: { jsonUrl: '../files/topo.json?token=safe%2Fvalue%2Btest&part=1' },
+        jsonUrl: 'https://ignored.test/other.json',
+        tmpTopoSaveUrl: 'https://api.test/save?cap=synthetic',
+      })(), 'https://api.test/v1/meta/info');
+    test('topo.jsonUrl wird relativ zur API aufgelöst und vor Canyon-Metadaten importiert', () => {
+      assert.deepEqual(requests.map(([url]) => url), ['https://api.test/v1/meta/info', jsonFileUrl]);
+      assert.deepEqual(requests[1][1], { credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer' });
+      assert.equal(linked.state.topo.canyon_name, 'JSON API');
+      assert.equal(linked.state.topo.duration, '25');
+      assert.equal(linked.state.topo.author, 'Topo-Autor');
+      assert.equal(linked.state.topo.segments[0].length_in_meters, 44);
+      assert.equal(elementById('topo-name').value, 'JSON API');
+      assert.match(svg(), /data-seg="0"[\s\S]*x2="44"/);
+      assert.equal(elementById('btn-save-oc').disabled, false);
+      assert.equal(storage.get(key), draft);
+    });
+    const rootJson = await start(null, async (url) => url === 'https://files.test/topo.json'
+      ? json(inlineTopo)() : json({ jsonUrl: 'https://files.test/topo.json', topo: { jsonUrl: null } })(),
+    'https://api.test/info');
+    test('Root-jsonUrl lädt auch Cross-Origin ohne Canyon-Metadaten', () => {
+      assert.equal(requests.length, 2);
+      assert.equal(rootJson.state.topo.canyon_name, 'Topo-Titel');
+      assert.equal(rootJson.state.topo.segments[1].length_in_meters, 18);
+    });
+    const inlineAndUrl = await start(null, async (url) => url === 'https://files.test/topo.json'
+      ? json(inlineTopo)()
+      : json({ topo: { segments: [], jsonUrl: 'https://files.test/topo.json' } })(),
+    'https://api.test/info');
+    test('eine JSON-URL hat Vorrang vor gleichzeitig eingebetteten Segmenten', () => {
+      assert.equal(requests.length, 2);
+      assert.equal(inlineAndUrl.state.topo.segments[0].length_in_meters, 44);
+    });
+    const nullJsonUrl = await start(null, json({ name: 'Wie bisher', jsonUrl: null }), 'https://api.test/info');
+    test('jsonUrl null löst keinen zusätzlichen Request aus', () => {
+      assert.equal(requests.length, 1);
+      assert.equal(nullJsonUrl.state.topo.canyon_name, 'Wie bisher');
+    });
+    const linkedSource = await start('route.xml', async (url) => url.endsWith('.xml')
+      ? ok() : url === 'https://api.test/topo.json' ? json(inlineTopo)()
+        : json({ canyon: { name: 'JSON über Quelle' }, jsonUrl: '/topo.json' })(),
+    'https://api.test/info');
+    test('source, JSON und Metadaten werden in dieser Reihenfolge geladen; Undo erhält source', () => {
+      assert.equal(requests.length, 3);
+      assert.equal(linkedSource.state.topo.canyon_name, 'JSON über Quelle');
+      assert.equal(linkedSource.state.topo.segments[0].length_in_meters, 44);
+      elementById('btn-undo').listeners.get('click').at(-1)();
+      assert.equal(linkedSource.state.topo.canyon_name, 'Link');
+      assert.equal(linkedSource.state.topo.segments[0].length_in_meters, 20);
+    });
+    for (const [label, raw] of [
+      ['leere URL', ''], ['falscher Typ', 12], ['javascript', 'javascript:alert(1)'],
+      ['Credentials', 'https://user:pass@files.test/a'], ['Mixed Content', 'http://files.test/a'],
+    ]) {
+      const instance = await start(null, json({ name: 'Nicht anwenden', jsonUrl: raw }), 'https://api.test/info');
+      test(`JSON-Topo-${label} wird vor dem zweiten Request abgewiesen`, () => {
+        assert.equal(requests.length, 1);
+        assert.equal(instance.state.topo.canyon_name, 'Gesicherter Entwurf');
+        assert.match(elementById('status').textContent, /Ungültige JSON-Topo-Adresse/);
+        assert.doesNotMatch(elementById('status').textContent, /files\.test|user|pass/);
+      });
+    }
+    for (const [label, response, expected] of [
+      ['403', () => ({ ok: false, status: 403 }), /JSON-Topo nicht geladen: HTTP 403/],
+      ['404', () => ({ ok: false, status: 404 }), /JSON-Topo nicht geladen: HTTP 404/],
+      ['CORS', () => { throw new Error('https://files.test/?secret=hidden'); }, /JSON-Topo nicht geladen: Netzwerk/],
+      ['JSON', () => ({ ok: true, json: async () => { throw new Error('secret'); } }), /JSON-Topo-Datei enthält kein gültiges JSON/],
+      ['Schema', () => ({ ok: true, json: async () => ({ title: 'kein Topo' }) }), /JSON-Topo-Datei enthält kein gültiges Topo/],
+      ['defektes Segment', () => ({ ok: true, json: async () => ({ segments: [null] }) }), /JSON-Topo-Datei enthält kein gültiges Topo/],
+      ['WEIR', () => ({ ok: true, json: async () => ({ segments: [{ type: 'WEIR' }] }) }), /JSON-Topo nicht geladen: Segment 1.*WEIR/],
+    ]) {
+      const instance = await start(null, async (url) => url === 'https://files.test/topo.json'
+        ? response() : json({ canyon: { name: 'Nicht anwenden' }, jsonUrl: 'https://files.test/topo.json' })(),
+      'https://api.test/info');
+      test(`JSON-Topo-${label} erhält Entwurf und meldet sicheren Fehler`, () => {
+        assert.equal(instance.state.topo.canyon_name, 'Gesicherter Entwurf');
+        assert.equal(storage.get(key), draft);
+        assert.equal(elementById('btn-save-oc').disabled, true);
+        assert.match(elementById('status').textContent, expected);
+        assert.doesNotMatch(elementById('status').textContent, /files\.test|secret/);
+      });
+    }
+    let resolveJsonTopo;
+    const pendingJsonTopo = await start(null, async (url) => url === 'https://files.test/topo.json'
+      ? new Promise((resolve) => { resolveJsonTopo = resolve; })
+      : json({ canyon: { name: 'Verspätet' }, jsonUrl: 'https://files.test/topo.json' })(),
+    'https://api.test/info');
+    documentEvents.dispatch('input');
+    name.value = 'Meine JSON-Arbeit';
+    name.listeners.get('input').at(-1)({ target: name });
+    resolveJsonTopo({ ok: true, json: async () => inlineTopo });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    test('Nutzereingabe während JSON-Fetch verhindert Topo- und Metadatenübernahme', () => {
+      assert.equal(pendingJsonTopo.state.topo.canyon_name, 'Meine JSON-Arbeit');
+      assert.deepEqual(pendingJsonTopo.state.topo.segments, []);
+      assert.equal(JSON.parse(storage.get(key)).topo.canyon_name, 'Meine JSON-Arbeit');
+    });
     for (const data of [
       null, [], { name: 'neu', max_descent: -1 }, { name: 'neu', time_trip: true },
       { canyon: { name: 'neu', time_trip: true } },

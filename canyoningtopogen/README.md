@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.31`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.32`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -248,27 +248,37 @@ davon unabhängig darübergelegt. Beispiel:
 ```
 
 In diesem Beispiel wird `canyon_name` danach zu `Kartenname`; Segmentdaten
-und sonstige Topo-Felder stammen aus `topo`. Das frühere OpenCanyon-Antwortfeld `topo` mit nur `title`,
-`xmlUrl` und `svgUrl` ist kein Topo-Dokument und wird ignoriert. JSON-Strings,
-`jsonUrl`-Links oder andere Envelopes werden nicht interpretiert oder
-nachgeladen. Ein ungültiges eingebettetes Topo verwirft die ganze API-Antwort,
-ohne den bestehenden Entwurf teilweise zu ändern.
+und sonstige Topo-Felder stammen aus `topo`. Alternativ kann die API die
+Adresse einer JSON-Datei als `topo.jsonUrl` oder als `jsonUrl` auf Root-Ebene
+liefern. Ein nicht-null `topo.jsonUrl` hat Vorrang vor Root-`jsonUrl`; eine
+angegebene URL hat Vorrang vor eingebetteten Segmenten. `null` und fehlende
+Felder bedeuten keine URL. Leere oder ungültige Adressen werden abgewiesen.
+Relative Adressen werden gegen die API-Adresse aufgelöst; für fremde Origins
+muss der JSON-Server CORS erlauben. Die JSON-Datei muss ein Topo-Objekt mit
+einer Segmentliste enthalten. Der Abruf erfolgt ohne Browser-Credentials und
+ohne Weiterleitungen, auf HTTPS-Seiten nur über HTTPS. Die Adresse bleibt
+flüchtig und wird weder angezeigt noch im Autosave oder Export gespeichert.
+
+Ein `topo`-Metadatenobjekt ohne Segmente und ohne JSON-URL wird wie bisher
+ignoriert. JSON-Strings und andere Envelopes werden nicht interpretiert.
+Ungültiges Topo-JSON oder ein fehlgeschlagener Abruf verwirft die gesamte
+API-Übernahme, ohne den bestehenden Entwurf teilweise zu ändern.
 Fehlende Felder bleiben unverändert; explizit `null` oder leerer Text bei
 `name`, `time_trip`, `ropes` und `last_update_date` leert das jeweilige Feld.
 `max_descent: null` lässt die vorhandene Zahl unverändert, da dieses Modellfeld
 nicht nullable ist. Ungültige Felder verhindern die gesamte
 API-Übernahme. Vorhandene Metadaten werden durch gelieferte Werte
 überschrieben; die Werte erscheinen in den Eingabefeldern und – sofern nicht
-leer bzw. bei Abseillänge grösser als 0 – in der Legende. Ohne eingebettetes
-Topo bleiben bestehende Segmente und übrige Topo-Felder unverändert. Fehlen
-alle fünf Zuordnungsfelder und ein gültiges eingebettetes Topo, wird die Antwort
+leer bzw. bei Abseillänge grösser als 0 – in der Legende. Ohne verlinktes oder
+eingebettetes Topo bleiben bestehende Segmente und übrige Topo-Felder unverändert. Fehlen
+alle fünf Zuordnungsfelder und ein Topo, wird die Antwort
 als nicht unterstützte Struktur gemeldet statt eine erfolgreiche Übernahme
 vorzutäuschen. Die API muss die Metadaten im direkten JSON-Objekt oder gezielt
-unter `canyon` und das Topo als Root-Objekt `topo` liefern; nicht dokumentierte
+unter `canyon` und das Topo wie oben beschrieben liefern; nicht dokumentierte
 Envelope-Formate werden nicht automatisch interpretiert.
 
-Mit `source` und `apiURL` wird zuerst das XML geöffnet und danach werden die
-API-Metadaten darübergelegt. Schlägt das XML fehl, wird die API nicht aufgerufen;
+Mit `source` und `apiURL` wird zuerst das XML geöffnet, dann ein vorhandenes
+JSON-Topo und zuletzt die API-Metadaten darübergelegt. Schlägt das XML fehl, wird die API nicht aufgerufen;
 bei API-Fehler bleibt das bereits geladene XML sichtbar. Beginnt die Bedienung
 während des Ladens, werden spätere Antworten verworfen. Wie beim XML-Link ist
 der bisherige Autosave geschützt: Nach erfolgreicher Übernahme Änderungen
