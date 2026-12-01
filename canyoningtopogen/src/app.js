@@ -32,21 +32,21 @@ import {
   normalizeTopo,
   parseSegmentShortcutList,
   validateTopo,
-} from './model.js?v=0.30';
-import { topoFromJson, topoToJson } from './io-json.js?v=0.30';
-import { createRandomTopo } from './random-topo.js?v=0.30';
-import { topoFromXml, topoToXml } from './io-xml.js?v=0.30';
-import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.30';
-import { layoutTopo, worldToLocal } from './layout.js?v=0.30';
-import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.30';
-import { SYMBOLS, symbolOptions } from './symbols.js?v=0.30';
+} from './model.js?v=0.31';
+import { topoFromJson, topoToJson } from './io-json.js?v=0.31';
+import { createRandomTopo } from './random-topo.js?v=0.31';
+import { topoFromXml, topoToXml } from './io-xml.js?v=0.31';
+import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.31';
+import { layoutTopo, worldToLocal } from './layout.js?v=0.31';
+import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.31';
+import { SYMBOLS, symbolOptions } from './symbols.js?v=0.31';
 import {
   downloadBlob,
   downloadText,
   printSvg,
   slugify,
   svgToPngBlob,
-} from './exporters.js?v=0.30';
+} from './exporters.js?v=0.31';
 import {
   AI_PROVIDERS,
   LOCAL_PROXY_PORT,
@@ -62,12 +62,12 @@ import {
   providerById,
   providerStatusText,
   saveAiSettings,
-} from './ai.js?v=0.30';
-import { isPdfFile, openPdf } from './pdf.js?v=0.30';
-import { initPanelSections } from './panel-sections.js?v=0.30';
-import { initAiLock } from './ai-lock.js?v=0.30';
-import { initResponsive } from './responsive.js?v=0.30';
-import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.30';
+} from './ai.js?v=0.31';
+import { isPdfFile, openPdf } from './pdf.js?v=0.31';
+import { initPanelSections } from './panel-sections.js?v=0.31';
+import { initAiLock } from './ai-lock.js?v=0.31';
+import { initResponsive } from './responsive.js?v=0.31';
+import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.31';
 import {
   DEFAULT_LANGUAGE,
   applyStaticTranslations,
@@ -78,7 +78,7 @@ import {
   translatePromptHint,
   translatePromptLabel,
   translateSymbolLabel,
-} from './i18n.js?v=0.30';
+} from './i18n.js?v=0.31';
 
 const STORAGE_KEY = 'canyon-topo-generator/state/v1';
 
@@ -1285,7 +1285,7 @@ function shortListErrors(error, context) {
 
 async function loadExample() {
   try {
-    const response = await fetch('examples/my-canyon-inferiore.json?v=0.30');
+    const response = await fetch('examples/my-canyon-inferiore.json?v=0.31');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const topo = topoFromJson(await response.text());
     pushHistory();
@@ -1344,13 +1344,15 @@ async function loadSource(source, hasApi) {
 }
 
 /**
- * Übernimmt ausschließlich geprüfte Canyon-Metadaten aus der Start-API.
+ * Übernimmt ein optional eingebettetes Topo und geprüfte Canyon-Metadaten.
  *
- * Die API liefert entweder ein Objekt mit den Metadaten direkt oder ein
- * Objekt unter `canyon`. Die komplette Feldmenge wird erst in `patch`
- * validiert, bevor sie das aktuelle Modell berührt. Fehlende Felder bleiben
- * erhalten, `null` leert Textfelder, und ein ungültiges Feld verwirft die
- * gesamte Antwort. Insbesondere wird API-Text nie als Markup interpretiert.
+ * Ein Root-`topo` wird nur dann als Nutzdaten importiert, wenn es ein Objekt
+ * mit `segments` als Array ist. Der vorhandene JSON-Importer normalisiert es
+ * vor jeder Zustandsänderung; OC-Topo-Metadatenobjekte ohne Segmente werden
+ * ignoriert. Anschliessend werden die Canyon-Metadaten aus `canyon` (oder
+ * direkt aus der Antwort) validiert und über das importierte Topo gelegt.
+ * Fehlende Felder bleiben erhalten, `null` leert Textfelder und ein ungültiger
+ * Wert verwirft die gesamte Antwort. Nutztexte werden nur als Text gerendert.
  *
  * `sourcePending` ist zugleich der Abbruchschutz: Eine Benutzerinteraktion
  * während des Requests setzt das Flag zurück, sodass eine späte Antwort den
@@ -1361,6 +1363,7 @@ async function loadSource(source, hasApi) {
 async function loadApiMetadata(apiUrl) {
   clearOcSaveTarget();
   let patch;
+  let importedTopo = null;
   let saveUrl = null;
   let apiOrigin;
   try {
@@ -1395,6 +1398,19 @@ async function loadApiMetadata(apiUrl) {
       throw new Error(t(lang(), 'api_source.invalid_data'));
     }
     const responseData = data;
+    if (Object.hasOwn(responseData, 'topo') && responseData.topo &&
+        typeof responseData.topo === 'object' && !Array.isArray(responseData.topo) &&
+        Object.hasOwn(responseData.topo, 'segments')) {
+      if (!Array.isArray(responseData.topo.segments)) {
+        throw new Error(t(lang(), 'api_source.invalid_data'));
+      }
+      try {
+        importedTopo = topoFromJson(responseData.topo);
+      } catch (error) {
+        if (error instanceof RemovedSegmentError) throw error;
+        throw new Error(t(lang(), 'api_source.invalid_data'));
+      }
+    }
     if (Object.hasOwn(data, 'canyon')) {
       if (!data.canyon || typeof data.canyon !== 'object' || Array.isArray(data.canyon)) {
         throw new Error(t(lang(), 'api_source.invalid_data'));
@@ -1420,7 +1436,7 @@ async function loadApiMetadata(apiUrl) {
     }
     patch = {};
     const mappingFields = ['name', 'time_trip', 'ropes', 'max_descent', 'last_update_date'];
-    if (!mappingFields.some((field) => Object.hasOwn(data, field))) {
+    if (!importedTopo && !mappingFields.some((field) => Object.hasOwn(data, field))) {
       throw new Error(t(lang(), 'api_source.missing_fields'));
     }
     for (const [field, target] of [['name', 'canyon_name'], ['time_trip', 'duration'], ['ropes', 'recommended_rope_length']]) {
@@ -1460,9 +1476,9 @@ async function loadApiMetadata(apiUrl) {
     setStatusKey('api_source.failed', { error: error.message });
     return;
   }
-  if (Object.keys(patch).length) {
+  if (importedTopo || Object.keys(patch).length) {
     pushHistory();
-    replaceTopo({ ...state.topo, ...patch }, { preserveOcSaveTarget: true });
+    replaceTopo({ ...(importedTopo || state.topo), ...patch }, { preserveOcSaveTarget: true });
     fitZoom();
   }
   sourceSession = true;

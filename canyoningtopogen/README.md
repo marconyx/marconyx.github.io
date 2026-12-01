@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.30`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.31`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -224,7 +224,7 @@ Parameterwert URL-kodiert sein, insbesondere eigene `?` und `&`. Erwartet wird
 das API-Objekt mit den Metadaten unter `canyon`, zum Beispiel
 `{"canyon":{"name":"Staubbach","time_trip":255,"max_descent":175,"ropes":"2 x 200 m","last_update_date":"2026-08-14"}}`.
 Die Zuordnung liest ausschliesslich `canyon.name`, `canyon.time_trip`,
-`canyon.max_descent`, `canyon.ropes` und `canyon.last_update_date`; ein `topo`-Objekt oder weitere
+`canyon.max_descent`, `canyon.ropes` und `canyon.last_update_date`; weitere
 Antwortfelder werden ignoriert. Für ältere/andere API-Endpunkte wird weiterhin
 ein direktes Objekt mit denselben fünf Feldern akzeptiert.
 `name` und `ropes` (empfohlene Seillänge) sind Texte; `time_trip` darf Text oder
@@ -232,18 +232,40 @@ eine endliche Zahl sein und wird unverändert als Text angezeigt (z. B. `255`,
 ohne Einheitenumrechnung); `max_descent` ist eine nichtnegative endliche Meterzahl
 (auch als numerischer Text); `last_update_date` muss ein gültiges Datum im
 ISO-Format `YYYY-MM-DD` sein und wird unverändert ins Datum-Feld übernommen.
+Zusätzlich wird ein Root-Feld `topo` als direktes Topo importiert, wenn es ein
+JSON-Objekt mit `segments` als Array ist. Es wird über denselben Importer wie
+eine JSON-Datei normalisiert; enthaltene Canyon-Metadaten werden anschliessend
+davon unabhängig darübergelegt. Beispiel:
+
+```json
+{
+  "topo": {
+    "canyon_name": "Topo-Beispiel",
+    "segments": [{ "type": "WALK", "length_in_meters": 20, "elements": [] }]
+  },
+  "canyon": { "name": "Kartenname" }
+}
+```
+
+In diesem Beispiel wird `canyon_name` danach zu `Kartenname`; Segmentdaten
+und sonstige Topo-Felder stammen aus `topo`. Das frühere OpenCanyon-Antwortfeld `topo` mit nur `title`,
+`xmlUrl` und `svgUrl` ist kein Topo-Dokument und wird ignoriert. JSON-Strings,
+`jsonUrl`-Links oder andere Envelopes werden nicht interpretiert oder
+nachgeladen. Ein ungültiges eingebettetes Topo verwirft die ganze API-Antwort,
+ohne den bestehenden Entwurf teilweise zu ändern.
 Fehlende Felder bleiben unverändert; explizit `null` oder leerer Text bei
 `name`, `time_trip`, `ropes` und `last_update_date` leert das jeweilige Feld.
 `max_descent: null` lässt die vorhandene Zahl unverändert, da dieses Modellfeld
 nicht nullable ist. Ungültige Felder verhindern die gesamte
-Metadatenübernahme. Vorhandene Metadaten werden durch gelieferte Werte
+API-Übernahme. Vorhandene Metadaten werden durch gelieferte Werte
 überschrieben; die Werte erscheinen in den Eingabefeldern und – sofern nicht
-leer bzw. bei Abseillänge grösser als 0 – in der Legende. Segmente und übrige
-Topo-Felder bleiben unverändert. Fehlen alle fünf Zuordnungsfelder, wird die
-Antwort als nicht unterstützte Struktur gemeldet statt eine erfolgreiche
-Zuordnung vorzutäuschen. Die API muss die Felder im direkten JSON-Objekt oder
-gezielt unter `canyon` liefern; nicht dokumentierte Envelope-Formate werden
-nicht automatisch interpretiert.
+leer bzw. bei Abseillänge grösser als 0 – in der Legende. Ohne eingebettetes
+Topo bleiben bestehende Segmente und übrige Topo-Felder unverändert. Fehlen
+alle fünf Zuordnungsfelder und ein gültiges eingebettetes Topo, wird die Antwort
+als nicht unterstützte Struktur gemeldet statt eine erfolgreiche Übernahme
+vorzutäuschen. Die API muss die Metadaten im direkten JSON-Objekt oder gezielt
+unter `canyon` und das Topo als Root-Objekt `topo` liefern; nicht dokumentierte
+Envelope-Formate werden nicht automatisch interpretiert.
 
 Mit `source` und `apiURL` wird zuerst das XML geöffnet und danach werden die
 API-Metadaten darübergelegt. Schlägt das XML fehl, wird die API nicht aufgerufen;

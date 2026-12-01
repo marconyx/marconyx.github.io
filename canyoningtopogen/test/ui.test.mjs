@@ -2567,6 +2567,88 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
       assert.equal(storage.get(key), draft);
       assert.match(elementById('status').textContent, /enthält keines.*Zuordnungsfelder/);
     });
+    const inlineTopo = {
+      canyon_name: 'Topo-Titel',
+      author: 'Topo-Autor',
+      date: '2021-04-03',
+      maximum_walk_length: 22,
+      distance_of_single_line: 77,
+      segments: [
+        { type: 'WALK', length_in_meters: 44, elements: [] },
+        { type: 'RAPPEL_DRY', length_in_meters: 18, elements: [] },
+      ],
+    };
+    const inline = await start(null, json({
+      canyon: { name: 'API-Name', time_trip: 123, max_descent: 65, ropes: '2 x 70 m' },
+      topo: inlineTopo,
+    }), '/api');
+    test('API-topo mit segments wird importiert; Canyon-Metadaten überschreiben danach gezielt', () => {
+      assert.equal(inline.state.topo.canyon_name, 'API-Name');
+      assert.equal(inline.state.topo.author, 'Topo-Autor');
+      assert.equal(inline.state.topo.duration, '123');
+      assert.equal(inline.state.topo.date, '2021-04-03');
+      assert.equal(inline.state.topo.maximum_walk_length, 65);
+      assert.equal(inline.state.topo.distance_of_single_line, 77);
+      assert.deepEqual(inline.state.topo.segments.map(({ type, length_in_meters }) => [type, length_in_meters]), [
+        ['WALK', 44],
+        ['RAPPEL_DRY', 18],
+      ]);
+      assert.equal(elementById('topo-name').value, 'API-Name');
+      assert.match(svg(), /API-Name/);
+      assert.match(svg(), /data-seg="0"[\s\S]*x2="44"/);
+      assert.equal(storage.get(key), draft);
+    });
+    const inlineOnly = await start(null, json({ topo: inlineTopo }), '/api');
+    test('Topo-JSON darf ohne Canyon-Metadaten geladen werden', () => {
+      assert.equal(inlineOnly.state.topo.canyon_name, 'Topo-Titel');
+      assert.equal(inlineOnly.state.topo.segments[0].length_in_meters, 44);
+      assert.match(elementById('status').textContent, /API-Daten geladen/);
+      assert.equal(elementById('topo-name').value, 'Topo-Titel');
+    });
+    const malformedInline = await start(null, json({
+      canyon: { name: 'Teiländerung nicht anwenden' },
+      topo: { canyon_name: 'Unvollständig', segments: 'not-an-array' },
+    }), '/api');
+    test('ungültiges inline-Topo verwirft auch die Metadaten atomar', () => {
+      assert.equal(malformedInline.state.topo.canyon_name, 'Gesicherter Entwurf');
+      assert.equal(malformedInline.state.topo.duration, 'alt');
+      assert.deepEqual(malformedInline.state.topo.segments, []);
+      assert.equal(storage.get(key), draft);
+      assert.match(elementById('status').textContent, /Ungültige API-Daten/);
+    });
+    const invalidMappedInline = await start(null, json({
+      canyon: { name: 'Teiländerung nicht anwenden', time_trip: true },
+      topo: inlineTopo,
+    }), '/api');
+    test('ungültige Canyon-Metadaten verhindern auch den gültigen Topo-Import', () => {
+      assert.equal(invalidMappedInline.state.topo.canyon_name, 'Gesicherter Entwurf');
+      assert.equal(invalidMappedInline.state.topo.duration, 'alt');
+      assert.deepEqual(invalidMappedInline.state.topo.segments, []);
+      assert.equal(storage.get(key), draft);
+      assert.match(elementById('status').textContent, /Ungültige API-Daten/);
+    });
+    const removedSegmentInline = await start(null, json({
+      canyon: { name: 'Nicht anwenden' },
+      topo: { segments: [{ type: 'WEIR' }] },
+    }), '/api');
+    test('nicht mehr unterstütztes Segment verwirft eingebettetes Topo und Metadaten', () => {
+      assert.equal(removedSegmentInline.state.topo.canyon_name, 'Gesicherter Entwurf');
+      assert.deepEqual(removedSegmentInline.state.topo.segments, []);
+      assert.equal(storage.get(key), draft);
+      assert.match(elementById('status').textContent, /WEIR/);
+    });
+    const inlineSource = await start('route.xml', async (url) => url.endsWith('.xml')
+      ? ok()
+      : json({ canyon: { name: 'API über XML' }, topo: inlineTopo })(),
+    '/api');
+    test('inline-Topo aus API ersetzt source-Topo; API-Metadaten werden darübergelegt', () => {
+      assert.equal(inlineSource.state.topo.canyon_name, 'API über XML');
+      assert.equal(inlineSource.state.topo.segments[0].length_in_meters, 44);
+      const undo = elementById('btn-undo').listeners.get('click').at(-1);
+      undo({ target: elementById('btn-undo') });
+      assert.equal(inlineSource.state.topo.canyon_name, 'Link');
+      assert.equal(inlineSource.state.topo.segments[0].length_in_meters, 20);
+    });
     for (const data of [
       null, [], { name: 'neu', max_descent: -1 }, { name: 'neu', time_trip: true },
       { canyon: { name: 'neu', time_trip: true } },
@@ -2898,6 +2980,18 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
     test('Benutzeränderung während reinem API-Fetch bleibt erhalten und wird gespeichert', () => {
       assert.equal(apiOnly.state.topo.canyon_name, 'Lokale Änderung');
       assert.equal(JSON.parse(storage.get(key)).topo.canyon_name, 'Lokale Änderung');
+    });
+    let resolveInlineApi;
+    const pendingInlineTopo = await start(null, () => new Promise((resolve) => { resolveInlineApi = resolve; }), '/api');
+    documentEvents.dispatch('input');
+    name.value = 'Topo-Race manuell';
+    name.listeners.get('input').at(-1)({ target: name });
+    resolveInlineApi({ ok: true, json: async () => ({ canyon: { name: 'Verspätet' }, topo: inlineTopo }) });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    test('verspätetes eingebettetes Topo überschreibt keine Eingabe während des Fetches', () => {
+      assert.equal(pendingInlineTopo.state.topo.canyon_name, 'Topo-Race manuell');
+      assert.deepEqual(pendingInlineTopo.state.topo.segments, []);
+      assert.equal(JSON.parse(storage.get(key)).topo.canyon_name, 'Topo-Race manuell');
     });
     let resolveAlias;
     const pendingAlias = await start(null, () => new Promise((resolve) => { resolveAlias = resolve; }), '/api', 'apiUrl');

@@ -137,8 +137,11 @@ beide Schreibweisen der API-Option gesetzt sind, hat `apiURL` Vorrang. Ein
 `source` plus API lädt die App zuerst dieses XML und legt anschließend die
 API-Metadaten darüber; Segmentdaten und andere XML-Inhalte bleiben bestehen.
 
-Die API kann entweder direkt die Metadaten enthalten oder sie unter `canyon`
-liefern. Unterstützte Felder:
+Die API kann Metadaten direkt oder unter `canyon` liefern. Zusätzlich kann
+sie das vollständige Topo direkt unter `topo` als JSON-Objekt mit
+`segments`-Array mitsenden. Dieses Objekt wird wie ein JSON-Dateiimport
+normalisiert und als Inhalt der Zeichenfläche verwendet; Metadaten aus
+`canyon` werden danach darauf angewendet. Unterstützte Metadatenfelder:
 
 | API-Antwort | Topo-Modell/Feld |
 |---|---|
@@ -168,6 +171,15 @@ Properties lassen bestehende Werte unangetastet; `null` leert Textfelder.
 `null` oder leer leert das Feld. Ein ungültiger Wert verwirft die ganze
 Metadatenübernahme, nicht nur das einzelne Feld. Die API-Antwort wird vor der
 Mutation geprüft und als Text behandelt, nie als HTML.
+
+Nur ein Root-`topo`-Objekt, das ein `segments`-Array enthält, gilt als
+Topo-Dokument. Ein `topo`-Metadatenobjekt ohne Segmente (z. B. mit `title`,
+`xmlUrl` oder `svgUrl`) bleibt unbeachtet; JSON-Strings und `jsonUrl`-Links
+werden nicht geparst oder nachgeladen. Ist `segments` vorhanden, aber kein
+Array, wird die ganze API-Antwort abgewiesen. So kann eine fehlerhafte
+Einbettung weder ein leeres Topo vortäuschen noch teilweise Metadaten ändern.
+Ohne eingebettetes Topo bleibt der bisherige Pfad unverändert: `source`-XML
+bleibt die Zeichenfläche und erhält die gemappten Metadaten.
 
 Während eines Link-Loads hat die erste Benutzerinteraktion Vorrang: verspätete
 Antworten werden verworfen. Link-Sitzungen überschreiben den bisherigen
