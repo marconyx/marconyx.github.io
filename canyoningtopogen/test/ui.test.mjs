@@ -1021,7 +1021,16 @@ test('die App startet und rendert ein SVG', () => {
 test('die Stilwahl enthält alle verfügbaren Stile ohne Schwarz/Weiß', () => {
   const options = /<select id="select-theme">([\s\S]*?)<\/select>/.exec(markup)[1];
   assert.deepEqual([...options.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]),
-    ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch']);
+    ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch', 'modern']);
+});
+
+test('Modern lässt sich auswählen und wird in den Ansichten gespeichert', () => {
+  const select = elementById('select-theme');
+  select.value = 'modern';
+  select.dispatch('change');
+  assert.equal(state.view.theme, 'modern');
+  assert.ok(svg().includes('topo-modern-hatch'));
+  assert.equal(JSON.parse(localStorage.getItem('canyon-topo-generator/state/v1')).view.theme, 'modern');
 });
 
 test('Alpin klassisch lässt sich auswählen und wird in den Ansichten gespeichert', () => {
@@ -2047,6 +2056,16 @@ async function restoredAppWith(view, tag) {
     assert.equal(restoredEau.state.view.theme, 'eau_froide');
     assert.equal(elementById('select-theme').value, 'eau_froide');
     assert.ok(svg().includes('topo-marble'));
+  });
+
+  const restoredModern = await restoredAppWith(
+    { layout: 'linear', theme: 'modern', paper: 'screen', zoom: 1 },
+    'restore-modern',
+  );
+  test('Modern wird nach einem Reload samt SVG-Stil wiederhergestellt', () => {
+    assert.equal(restoredModern.state.view.theme, 'modern');
+    assert.equal(elementById('select-theme').value, 'modern');
+    assert.ok(svg().includes('topo-modern-hatch'));
   });
 
   // Ältere Stände kennen nur Serpentine/Linear oder gar kein Layout.

@@ -19,8 +19,8 @@ import {
   WALL_DISTANCE_SEGMENT_TYPES,
   normalizeTopo,
   renumberElements,
-} from './model.js?v=0.34';
-import { symbolOptions } from './symbols.js?v=0.34';
+} from './model.js?v=0.35';
+import { symbolOptions } from './symbols.js?v=0.35';
 
 /**
  * Kleiner deterministischer PRNG mit 32-Bit-Zustand (mulberry32), nicht für

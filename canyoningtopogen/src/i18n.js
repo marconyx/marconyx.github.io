@@ -117,6 +117,7 @@ export const UI_TEXT = {
     es: 'Alpino clásico',
   },
   'opt-theme-eau-froide': { de: 'Standard', en: 'Default', fr: 'Standard', it: 'Standard', es: 'Estándar' },
+  'opt-theme-modern': { de: 'Modern', en: 'Modern', fr: 'Moderne', it: 'Moderno', es: 'Moderno' },
   'opt-theme-pencil-sketch': {
     de: 'Bleistiftskizze',
     en: 'Pencil sketch',

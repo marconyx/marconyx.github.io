@@ -241,7 +241,8 @@ test('Fluchtweg rechts hat einen vollständigen Läufer links und getrennten Rec
   assert.ok(arrowPoints.every(([, y]) => y > -1.05 && y < 0.15));
   const topo = exitRegressionTopo(['ESCAPE_EXIT_RIGHT']);
   const colors = { color: ['#0b7a45', '#fff'],
-    alpiner_classic: ['#62766e', '#fbfbf8'], pencil_sketch: ['#535353', '#ffffff'] };
+    alpiner_classic: ['#62766e', '#fbfbf8'], pencil_sketch: ['#535353', '#ffffff'],
+    modern: ['#0b7a45', '#fff'] };
   for (const theme of Object.keys(THEMES).filter((key) => key !== 'eau_froide')) {
     for (const interactive of [false, true]) {
       const svg = renderTopoSvg(topo, layoutTopo(topo), { theme, interactive });
@@ -1437,7 +1438,7 @@ test('Rappel Guide rendert in allen Layoutmodi und Papierformaten ohne NaN', () 
   for (const layout of ['serpentine', 'cascaded', 'linear']) {
     for (const paper of ['screen', 'a4_landscape', 'a4_portrait']) {
       const layoutData = layoutTopo(topo, { layout, paper });
-      for (const theme of ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch']) {
+      for (const theme of ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch', 'modern']) {
         const svg = renderTopoSvg(topo, layoutData, { theme, interactive: true });
         assert.ok(svg.includes('>RG<'), `${layout}/${paper}/${theme}: RG fehlt`);
         assert.equal(/NaN|Infinity/.test(svg), false, `${layout}/${paper}/${theme}: NaN/Infinity`);

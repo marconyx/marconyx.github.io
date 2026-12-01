@@ -110,7 +110,7 @@ test('Fortsetzungsmarken nummerieren jeden Übergang paarweise römisch', () => 
       ));
       const layout = layoutTopo(topo, { layout: mode });
       assert.equal(layout.rows.length, count, `${mode}: ${count} Abschnitte`);
-      for (const theme of ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch']) {
+      for (const theme of ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch', 'modern']) {
         for (const paper of ['screen', 'a4_portrait']) {
           const rows = rowMarkupFromSvg(renderTopoSvg(topo, layout, { theme, paper }));
           for (let index = 0; index < count; index += 1) {

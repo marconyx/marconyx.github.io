@@ -223,6 +223,28 @@ test('Layout und Rendering liefern in allen Formaten endliche Werte', () => {
   }
 });
 
+test('Modern rendert alle Zufalls-Segmente und Symbole in Layouts und Formaten deterministisch', () => {
+  const topo = createRandomTopo({ seed: 42 });
+  for (const paper of Object.keys(PAPER_PRESETS)) {
+    for (const mode of ['serpentine', 'cascaded', 'linear']) {
+      const layout = layoutTopo(topo, { layout: mode, paper });
+      const options = { theme: 'modern', paper, interactive: true };
+      const svg = renderTopoSvg(topo, layout, options);
+      assert.equal(svg, renderTopoSvg(topo, layout, options));
+      assert.doesNotMatch(svg, /NaN|Infinity/);
+      assert.match(svg, /id="topo-modern-hatch"/);
+      assert.match(svg, /fill="url\(#topo-modern-water\)"/);
+      assert.equal((svg.match(/class="topo-segment-hit/g) || []).length, topo.segments.length);
+      assert.equal((svg.match(/class="topo-element/g) || []).length,
+        topo.segments.reduce((count, segment) => count + segment.elements.length, 0));
+      const exported = renderTopoSvg(topo, layout, { theme: 'modern', paper });
+      assert.doesNotMatch(exported, /class="topo-segment-hit|class="topo-element/);
+      const parsed = spawnSync('xmllint', ['--noout', '-'], { input: exported, encoding: 'utf8' });
+      if (!parsed.error) assert.equal(parsed.status, 0, parsed.stderr);
+    }
+  }
+});
+
 test('JSON- und XML-Round-Trip sind verlustfrei', () => {
   for (const seed of SEEDS) {
     const topo = createRandomTopo({ seed });

@@ -10,18 +10,18 @@
  * separat ohne Auswahl-/Drag-Markierungen erzeugt. Sichtbare Nutztexte werden
  * vor dem Einfügen in SVG escaped.
  */
-import { SEGMENT_LABELS, WATER_SEGMENT_TYPES } from './model.js?v=0.34';
+import { SEGMENT_LABELS, WATER_SEGMENT_TYPES } from './model.js?v=0.35';
 import {
   symbolFor,
   renderUnknownSymbol,
   renderEauFroideSymbol,
   renderEauFroideRange,
   EAU_FROIDE_PALETTE,
-} from './symbols.js?v=0.34';
+} from './symbols.js?v=0.35';
 import {
   DEFAULT_LANGUAGE,
   translateLegendLabel,
-} from './i18n.js?v=0.34';
+} from './i18n.js?v=0.35';
 import {
   PAPER_PRESETS,
   contentBoundsFor,
@@ -37,7 +37,7 @@ import {
   paperPreset,
   poolDepthLabelFor,
   poolDrawingDepthOf,
-} from './sheet.js?v=0.34';
+} from './sheet.js?v=0.35';
 
 export { PAPER_PRESETS };
 
@@ -94,6 +94,18 @@ export const THEMES = {
     background: '#ffffff',
     sketch: true,
   },
+  modern: {
+    label: 'Modern',
+    terrainTop: '#cbd5e1',
+    terrainBottom: '#eef3f8',
+    terrainLine: '#263b53',
+    water: '#168ac3',
+    cascade: '#168ac3',
+    text: '#182b43',
+    accent: '#263b53',
+    background: '#ffffff',
+    modern: true,
+  },
 };
 
 // Segmente, die im Stil Eau Froide als cyanfarbene Kaskadenlinie gezeichnet werden.
@@ -128,6 +140,14 @@ const MARBLE_PATTERN = `<pattern id="topo-marble" patternUnits="userSpaceOnUse" 
 const SKETCH_HATCH_PATTERN = `<pattern id="topo-sketch-hatch" patternUnits="userSpaceOnUse" width="1.6" height="1.6" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="1.6" stroke="#8a8a8a" stroke-width="0.1" opacity="0.4"/>
     </pattern>`;
+
+const MODERN_DEFS = `<pattern id="topo-modern-hatch" patternUnits="userSpaceOnUse" width="1.5" height="1.5" patternTransform="rotate(45)">
+      <path d="M 0 0 V 1.5" fill="none" stroke="#9eb1c5" stroke-width="0.07" opacity="0.35"/>
+    </pattern>
+    <linearGradient id="topo-modern-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#55c3ed"/>
+      <stop offset="100%" stop-color="#0872ac"/>
+    </linearGradient>`;
 
 const LEGEND_LINE_HEIGHT = LEGEND_LINE_HEIGHT_METERS;
 
@@ -376,7 +396,7 @@ function gravelPatternFor(theme) {
 function waterFor(placement, theme) {
   const shape = waterShapeFor(placement);
   const outline = `stroke="${theme.terrainLine}" stroke-width="${theme.eauFroide ? 0.07 : 0.1}"`;
-  const water = `<path d="${shape}" fill="${theme.water}" ${outline}/>`;
+  const water = `<path d="${shape}" fill="${theme.modern ? 'url(#topo-modern-water)' : theme.water}" ${outline}/>`;
   if (placement.segment.gravel_filled !== true) return water;
   const { start, end, index } = placement;
   const surfaceY = Math.min(start.y, end.y);
@@ -714,7 +734,7 @@ export function renderTopoSvg(topo, layout, options = {}) {
         )
         .join('');
 
-      const cascades = theme.eauFroide
+      const cascades = theme.eauFroide || theme.modern
         ? row.placements
             .filter((placement) => CASCADE_SEGMENT_TYPES.has(placement.segment.type))
             .map(
@@ -754,7 +774,7 @@ export function renderTopoSvg(topo, layout, options = {}) {
 
       return `<g class="topo-row" data-row="${row.index}">
         <path d="${terrain}" fill="url(#topo-terrain-${row.index})" stroke="none"/>
-        ${theme.eauFroide ? `<path d="${terrain}" fill="url(#topo-marble)" stroke="none"/>` : ''}${theme.sketch ? `<path d="${terrain}" fill="url(#topo-sketch-hatch)" stroke="none"/>` : ''}
+        ${theme.eauFroide ? `<path d="${terrain}" fill="url(#topo-marble)" stroke="none"/>` : ''}${theme.sketch ? `<path d="${terrain}" fill="url(#topo-sketch-hatch)" stroke="none"/>` : ''}${theme.modern ? `<path d="${terrain}" fill="url(#topo-modern-hatch)" stroke="none"/>` : ''}
         ${
           theme.sketch
             ? sketchStrokesFor(wobbleWallPath(ground), theme.terrainLine)
@@ -790,7 +810,7 @@ export function renderTopoSvg(topo, layout, options = {}) {
   font-family="Helvetica, Arial, sans-serif">
   <defs>
     ${gradientDefs}
-    ${theme.eauFroide ? MARBLE_PATTERN : ''}${theme.sketch ? SKETCH_HATCH_PATTERN : ''}${topo.segments.some((segment) => segment.type === 'POOL' && segment.gravel_filled === true) ? gravelPatternFor(theme) : ''}
+    ${theme.eauFroide ? MARBLE_PATTERN : ''}${theme.sketch ? SKETCH_HATCH_PATTERN : ''}${theme.modern ? MODERN_DEFS : ''}${topo.segments.some((segment) => segment.type === 'POOL' && segment.gravel_filled === true) ? gravelPatternFor(theme) : ''}
     <marker id="topo-arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="${theme.accent}"/>

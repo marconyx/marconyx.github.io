@@ -36,9 +36,9 @@ import {
   defaultLengthFor,
   normalizeTopo,
   todayIso,
-} from './model.js?v=0.34';
-import { SYMBOLS } from './symbols.js?v=0.34';
-import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.34';
+} from './model.js?v=0.35';
+import { SYMBOLS } from './symbols.js?v=0.35';
+import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.35';
 
 const SETTINGS_KEY = 'canyon-topo-generator/ai/v1';
 

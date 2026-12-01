@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.34`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.35`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -162,6 +162,12 @@ und kompakter Symbolzeichnung. Er umfasst auch Streckensymbole wie Rappel Guide,
 und Seilgeländer. Wie Layout und Papierformat ist die Stilwahl eine Ansichtspräferenz:
 sie wird im Browser-Autosave gespeichert, aber nicht in die inhaltskompatiblen
 Canyon-Explore-JSON/XML-Dateien geschrieben.
+
+**Modern** (Stil-Key `modern`) interpretiert die kühle Farbgebung der Referenz
+CanyonTopo Studio eigenständig: dunkle Konturen, hell schraffierter blaugrauer
+Fels, blau abgestufte Becken und blaue Kaskaden mit den farbigen Symbolen des
+Generators. Die Wahl wird im Browser-Autosave gespeichert und gilt auch für
+SVG, PNG und Druck; das Topo-Modell und JSON/XML bleiben unverändert.
 
 **Standard** (Stil-Key `eau_froide`) ist ein weiterer Stil nach dem Vorbild des Topos „Eau Froide“:
 weisser Hintergrund, hellgrau marmorierter Fels (deterministisches SVG-Pattern) mit
