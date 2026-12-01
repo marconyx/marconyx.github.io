@@ -23,6 +23,7 @@ import { topoToXml, topoFromXml } from '../src/io-xml.js';
 import { layoutTopo } from '../src/layout.js';
 import { renderTopoSvg, THEMES } from '../src/renderer.js';
 import { SYMBOLS, symbolOptions } from '../src/symbols.js';
+import { LANGUAGES, SYMBOL_LABELS, translateSymbolLabel } from '../src/i18n.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const examplePath = join(here, '..', 'examples', 'my-canyon-inferiore.json');
@@ -38,6 +39,7 @@ const infrastructure = {
   HELICOPTER: 'Helikopter',
 };
 const infrastructureTypes = Object.keys(infrastructure);
+const landmarkTypes = ['ROCK_ARCH', 'WOODEN_BARN', 'VILLAGE', 'CHURCH', 'WOODEN_BENCH'];
 
 let passed = 0;
 function test(name, fn) {
@@ -471,7 +473,7 @@ function rappelGeometry(topo) {
 }
 
 test('Infrastrukturtypen sind im Modell und mit deutschen Labels in der Palette', () => {
-  assert.equal(ELEMENT_TYPES.length, 44);
+  assert.equal(ELEMENT_TYPES.length, 49);
   assert.deepEqual(new Set(Object.keys(SYMBOLS)), new Set(ELEMENT_TYPES));
   const group = symbolOptions().find((category) => category.id === 'infrastructure');
   for (const [type, name] of Object.entries(infrastructure)) {
@@ -574,6 +576,87 @@ test('Busch steht unter Natur und überlebt JSON/XML in allen Darstellungsstilen
     assert.match(svg, /class="topo-element" data-seg="0" data-el="0"/);
   }
   assert.notEqual(SYMBOLS.BUSH.render({ text: '' }), SYMBOLS.LEAF_TREE.render({ text: '' }));
+});
+
+test('Bildmotive ergänzen genau fünf eigenständige Punktsymbole in den passenden Kategorien und allen Sprachen', () => {
+  const palette = symbolOptions();
+  for (const type of landmarkTypes) {
+    assert.ok(ELEMENT_TYPES.includes(type), type);
+    const category = type === 'ROCK_ARCH' ? 'nature' : 'infrastructure';
+    const entries = palette.flatMap((group) => group.symbols.filter((entry) => entry.type === type));
+    assert.equal(entries.length, 1, `${type}: keine doppelte Variante`);
+    assert.equal(entries[0].range, false);
+    assert.equal(RANGE_ELEMENT_TYPES.has(type), false);
+    assert.equal(SYMBOLS[type].category, category);
+    assert.ok(palette.find((group) => group.id === category).symbols.includes(entries[0]));
+    for (const language of LANGUAGES) {
+      assert.ok(SYMBOL_LABELS[type][language], `${type}: ${language}`);
+      assert.equal(translateSymbolLabel(type, language), SYMBOL_LABELS[type][language]);
+    }
+  }
+  for (const mode of ['color', 'bw']) {
+    const drawings = landmarkTypes.map((type) => SYMBOLS[type].render({ text: '' }, mode));
+    assert.equal(new Set(drawings).size, landmarkTypes.length);
+    for (const drawing of drawings) {
+      assert.match(drawing, /<path/);
+      assert.doesNotMatch(drawing, /NaN|Infinity|undefined|null|<text/);
+    }
+    assert.notEqual(drawings[0], SYMBOLS.CAVE.render({ text: '' }, mode));
+    assert.notEqual(drawings[0], SYMBOLS.STONE_BRIDGE.render({ text: '' }, mode));
+    assert.notEqual(drawings[1], SYMBOLS.STONE_HOUSE.render({ text: '' }, mode));
+  }
+});
+
+test('neue Bildmotive bewahren Koordinaten, Grösse, Beschriftung und Import-Erweiterungen in JSON/XML inklusive XSD', () => {
+  const topo = normalizeTopo({
+    canyon_name: 'Bildmotive',
+    segments: [{ type: 'WALK', length_in_meters: 40, elements: [
+      ...landmarkTypes,
+      'WOODEN_BRIDGE', 'STONE_BRIDGE', 'STONE_HOUSE', 'FUTURE_LANDMARK',
+    ].map((type, index) => ({
+      type, size: 1.6,
+      horizontal_start_rel_to_segment_start: index * 4 + 1.25,
+      vertical_start_rel_to_segment_start: index % 2 ? -2.5 : 3.75,
+      text: `${type} & <Ort> "Alp"`,
+      futureProperty: { preserved: true },
+    })) }],
+  });
+  assert.equal(validateTopo(topo).filter((issue) => issue.key === 'validation.unknown_element_type').length, 1);
+  assert.deepEqual(topoFromJson(topoToJson(topo)), topo);
+  const xml = topoToXml(topo);
+  assert.deepEqual(topoFromXml(xml), topo);
+  const validation = spawnSync('xmllint', ['--noout', '--schema', xsdPath, '-'], { input: xml, encoding: 'utf8' });
+  if (!validation.error) assert.equal(validation.status, 0, validation.stderr);
+});
+
+test('neue Bildmotive rendern skaliert und mit sicherem Text in allen Stilen; Skizze und BW bleiben monochrom', () => {
+  for (const type of landmarkTypes) {
+    const topo = normalizeTopo({
+      segments: [{ type: 'WALK', length_in_meters: 20, elements: [{
+        type, size: 1.75, horizontal_start_rel_to_segment_start: 7,
+        vertical_start_rel_to_segment_start: 3, text: 'Ort & <Alp>',
+      }] }],
+    });
+    const layout = layoutTopo(topo);
+    for (const theme of Object.keys(THEMES)) {
+      const svg = renderTopoSvg(topo, layout, { theme, interactive: true });
+      assert.match(svg, /class="topo-element" data-seg="0" data-el="0" transform="translate\([^)]+\) scale\(1.75\)"/);
+      assert.ok(svg.includes('Ort &amp; &lt;Alp&gt;'), `${type}: ${theme} Text`);
+      assert.doesNotMatch(svg, /NaN|Infinity|undefined|<Alp>/);
+      const parsed = spawnSync('xmllint', ['--noout', '-'], { input: svg, encoding: 'utf8' });
+      if (!parsed.error) assert.equal(parsed.status, 0, `${type}: ${theme}: ${parsed.stderr}`);
+      if (theme === 'pencil_sketch') {
+        for (const [, color] of svg.matchAll(/(?:fill|stroke)="#([0-9a-f]{6})"/g)) {
+          assert.equal(color.slice(0, 2), color.slice(2, 4), `${type}: Skizze rot/grün`);
+          assert.equal(color.slice(2, 4), color.slice(4, 6), `${type}: Skizze grün/blau`);
+        }
+      }
+    }
+    const bw = SYMBOLS[type].render({ text: '' }, 'bw');
+    for (const [, color] of bw.matchAll(/(?:fill|stroke)="#([0-9a-f]+)"/g)) {
+      assert.match(color, /^(?:([0-9a-f])\1\1|([0-9a-f]{2})\2\2)$/i, `${type}: BW ${color}`);
+    }
+  }
 });
 
 test('Busch ist in farbigen Stilen grün und in monochromen Stilen neutral', () => {

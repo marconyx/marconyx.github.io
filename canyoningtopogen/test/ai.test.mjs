@@ -1353,6 +1353,29 @@ test('die optimierte und kompakte Vorlage kennen Rappel Guide und das RG-Mapping
   );
 });
 
+test('neue Bildmotive stehen im dynamischen AI-Katalog und bleiben eigenständige Punkttypen', () => {
+  const types = ['ROCK_ARCH', 'WOODEN_BARN', 'VILLAGE', 'CHURCH', 'WOODEN_BENCH'];
+  for (const prompt of [buildOptimizedInstructions(), buildCompactInstructions()]) {
+    for (const type of types) assert.ok(prompt.includes(type), `${type}: AI-Katalog`);
+  }
+  const report = [];
+  const topo = sanitizeTopoCandidate({
+    segments: [{ type: 'WALK', length_in_meters: 30, elements: types.map((type, i) => ({
+      type, size: 1.5, text: `Ort ${i}`,
+      horizontal_start_rel_to_segment_start: 2 + i * 5,
+      vertical_start_rel_to_segment_start: 3,
+    })) }],
+  }, report);
+  assert.deepEqual(topo.segments[0].elements.map((element) => element.type), types);
+  assert.deepEqual(report, []);
+  for (const [i, element] of topo.segments[0].elements.entries()) {
+    assert.equal(element.size, 1.5);
+    assert.equal(element.text, `Ort ${i}`);
+    assert.equal(element.horizontal_end_rel_to_segment_start, null);
+    assert.equal(element.vertical_end_rel_to_segment_start, null);
+  }
+});
+
 test('RG, GUIDED_RAPPEL und GUIDE_LINE normalisieren alle zu RAPPEL_GUIDE', () => {
   const aliases = ['RG', 'RAPPEL_GUIDE', 'GUIDED_RAPPEL', 'GUIDE_LINE', 'GUIDELINE'];
   const report = [];

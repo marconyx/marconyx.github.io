@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.32`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.33`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -55,12 +55,19 @@ prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
   Nach Erfolg bleibt der Fokus im
   geleerten Feld; bestehende Auswahl, normale Plus-Aktion und Autosave bleiben
   erhalten.
-- **Symbole**: 44 Topo-Symbole (Bolts, Blöcke, Büsche, Bäume, Brücken, Helikopter, Funk- und Liftmasten,
+- **Symbole**: 49 Topo-Symbole (Bolts, Blöcke, Büsche, Bäume, Brücken, Helikopter, Funk- und Liftmasten,
   Fluchtwege, Gefahrenzeichen wie Lebensgefahr, Baum- und Felsblockverhau, Steinschlag,
   Unterspülung, Siphon, Wege und Umgehungen …)
   per Klick einfügen und im Topo frei verschieben. Ist bereits ein Symbol ausgewählt,
   entsteht das neue an derselben Stelle und direkt dahinter in der Reihenfolge —
   sonst in der Segmentmitte und am Ende.
+  Archebogen (`ROCK_ARCH`) steht unter Natur; Holzscheune (`WOODEN_BARN`),
+  Dorf (`VILLAGE`), Kirche (`CHURCH`) und Holzbank (`WOODEN_BENCH`) unter
+  Infrastruktur. Holzbrücke (`WOODEN_BRIDGE`), Steinbrücke (`STONE_BRIDGE`)
+  und Haus / Hütte (`STONE_HOUSE`) bleiben die bestehenden Symbole.
+  Die neuen Punktsymbole unterstützen alle Stile, Grössen, Beschriftungen,
+  Verschieben und Undo/Redo sowie JSON/XML ohne neue Datenfelder. Das XML-Schema
+  lässt Symboltypen bewusst als Zeichenketten zu, auch für zukünftige Typen.
 - **Layout**: Serpentine (automatischer Zeilenumbruch), Kaskadiert (automatische
   Aufteilung in Spalten) oder Linear, Farbe, Alpin klassisch, Standard
   oder Bleistiftskizze, Bildschirm / A4 quer / A4 hoch / A5 quer / A5 hoch. In der Serpentine bestimmt das Format die

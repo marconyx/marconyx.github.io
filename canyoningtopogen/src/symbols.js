@@ -11,7 +11,7 @@
  * Schema. Punkt-Renderer arbeiten um den Anker, Strecken-Renderer erhalten
  * Anfang und Ende; unbekannte Typen bleiben als sichtbarer Platzhalter erhalten.
  */
-import { DEAD_CAPABLE_ELEMENT_TYPES } from './model.js?v=0.32';
+import { DEAD_CAPABLE_ELEMENT_TYPES } from './model.js?v=0.33';
 
 const esc = (value) =>
   String(value ?? '')
@@ -515,6 +515,16 @@ export const SYMBOLS = {
       <path d="M0.1,-1.15 L-0.2,-0.9 L0.15,-0.7 Z" fill="#fff"/>
       ${label(element.text, 0, -1.6, 'fill="#fff"')}`,
   },
+  ROCK_ARCH: {
+    label: 'Archebogen',
+    category: 'nature',
+    render: (element) => `
+      <path d="M-1.6,0 L-1.5,-0.85 L-1.1,-1.65 L-0.45,-2.05 L0.3,-2.15 L1.05,-1.8 L1.5,-1.05 L1.6,0 L0.85,0
+               C0.9,-0.75 0.6,-1.35 0,-1.4 C-0.6,-1.35 -0.9,-0.75 -0.85,0 Z" fill="#8d8d8d" ${stroke}/>
+      <path d="M-1.5,-0.85 L-1.05,-0.7 M-1.1,-1.65 L-0.7,-1.2 M-0.45,-2.05 L-0.3,-1.55
+               M0.3,-2.15 L0.2,-1.65 M1.05,-1.8 L0.65,-1.3 M1.5,-1.05 L1,-0.8" fill="none" ${thin}/>
+      ${label(element.text, 0, -2.45)}`,
+  },
   STONE_BRIDGE: {
     label: 'Steinbrücke',
     category: 'infrastructure',
@@ -550,6 +560,59 @@ export const SYMBOLS = {
       <rect x="0.4" y="-0.95" width="0.5" height="0.45" fill="#1a1a1a"/>
       <rect x="-0.25" y="-0.6" width="0.5" height="0.7" fill="#6b3f1d" ${thin}/>
       ${label(element.text, 0, -2.4)}`,
+  },
+  WOODEN_BARN: {
+    label: 'Holzscheune',
+    category: 'infrastructure',
+    render: (element, mode) => `
+      <path d="M-1.2,0 L-1.2,-1.15 L0,-2.1 L1.2,-1.15 L1.2,0 Z" fill="${mode === 'bw' ? '#bbb' : '#b5651d'}" ${stroke}/>
+      <path d="M-1.45,-1.1 L0,-2.3 L1.45,-1.1 L1.15,-1.1 L0,-2.05 L-1.15,-1.1 Z" fill="${mode === 'bw' ? '#555' : '#6b3f1d'}" ${stroke}/>
+      <g fill="none" ${thin}>
+        <path d="M-0.95,0 L-0.95,-1.1 M0.95,0 L0.95,-1.1 M-0.3,-1.35 L0.3,-1.35 L0.3,-1.75 L-0.3,-1.75 Z"/>
+        <path d="M-0.65,0 L-0.65,-1.1 L0.65,-1.1 L0.65,0 Z M0,0 L0,-1.1 M-0.65,0 L0,-1.1 L0.65,0"/>
+      </g>
+      ${label(element.text, 0, -2.6)}`,
+  },
+  VILLAGE: {
+    label: 'Dorf',
+    category: 'infrastructure',
+    render: (element, mode) => `
+      <g fill="${mode === 'bw' ? '#ddd' : '#e8dcb5'}" ${stroke}>
+        <path d="M-0.5,-0.5 L-0.5,-1.6 L0.5,-1.6 L0.5,-0.5 Z"/>
+        <path d="M-1.5,0 L-1.5,-1 L-0.5,-1 L-0.5,0 Z M0.5,0 L0.5,-1 L1.5,-1 L1.5,0 Z"/>
+      </g>
+      <g fill="${mode === 'bw' ? '#777' : '#b5451d'}" ${stroke}>
+        <path d="M-0.65,-1.6 L0,-2.2 L0.65,-1.6 Z"/>
+        <path d="M-1.65,-1 L-1,-1.6 L-0.35,-1 Z M0.35,-1 L1,-1.6 L1.65,-1 Z"/>
+      </g>
+      <path d="M-1.1,0 L-1.1,-0.6 L-0.9,-0.6 L-0.9,0 Z M0.9,0 L0.9,-0.6 L1.1,-0.6 L1.1,0 Z
+               M-0.12,-0.85 L-0.12,-1.3 L0.12,-1.3 L0.12,-0.85 Z" fill="#111"/>
+      ${label(element.text, 0, -2.5)}`,
+  },
+  CHURCH: {
+    label: 'Kirche',
+    category: 'infrastructure',
+    render: (element, mode) => `
+      <path d="M-1.25,0 L-1.25,-0.95 L0.25,-0.95 L0.25,0 Z M0.25,0 L0.25,-1.85 L1,-1.85 L1,0 Z" fill="#cfcfcf" ${stroke}/>
+      <g fill="${mode === 'bw' ? '#555' : '#b5451d'}" ${stroke}>
+        <path d="M-1.4,-0.95 L-0.5,-1.6 L0.25,-0.95 Z"/>
+        <path d="M0.1,-1.85 L0.625,-2.55 L1.15,-1.85 Z"/>
+      </g>
+      <path d="M0.625,-2.55 L0.625,-3 M0.425,-2.8 L0.825,-2.8" fill="none" ${stroke}/>
+      <path d="M0.47,0 L0.47,-0.5 Q0.625,-0.8 0.78,-0.5 L0.78,0 Z M0.5,-1.25 L0.5,-1.55 L0.75,-1.55 L0.75,-1.25 Z" fill="#111"/>
+      ${label(element.text, 0, -3.3)}`,
+  },
+  WOODEN_BENCH: {
+    label: 'Holzbank',
+    category: 'infrastructure',
+    render: (element, mode) => `
+      <g fill="${mode === 'bw' ? '#bbb' : '#b5651d'}" ${stroke}>
+        <path d="M-1.2,-0.95 L1.2,-0.95 L1.2,-0.7 L-1.2,-0.7 Z M-1.2,-0.55 L1.2,-0.55 L1.2,-0.3 L-1.2,-0.3 Z"/>
+        <path d="M-1.4,-0.1 L-1.2,-0.3 L1.2,-0.3 L1.4,-0.1 L1.4,0.1 L-1.4,0.1 Z"/>
+      </g>
+      <path d="M-0.95,-1.05 L-0.95,-0.3 M0.95,-1.05 L0.95,-0.3 M-0.95,0.1 L-1.1,0.65 M0.95,0.1 L1.1,0.65 M-1.05,0.4 L1.05,0.4"
+            fill="none" stroke="${mode === 'bw' ? '#555' : '#6b3f1d'}" stroke-width="0.14" stroke-linecap="round"/>
+      ${label(element.text, 0, -1.4)}`,
   },
   HELICOPTER: {
     label: 'Helikopter',

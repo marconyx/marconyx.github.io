@@ -36,9 +36,9 @@ import {
   defaultLengthFor,
   normalizeTopo,
   todayIso,
-} from './model.js?v=0.32';
-import { SYMBOLS } from './symbols.js?v=0.32';
-import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.32';
+} from './model.js?v=0.33';
+import { SYMBOLS } from './symbols.js?v=0.33';
+import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.33';
 
 const SETTINGS_KEY = 'canyon-topo-generator/ai/v1';
 
@@ -533,10 +533,15 @@ const ELEMENT_DESCRIPTIONS = {
   LEAF_TREE: 'Laubbaum – runde Krone. Als Verankerung nur brauchbar, wenn lebend.',
   CONIFER_TREE: 'Nadelbaum – spitze Krone.',
   CAVE: 'Höhle/Unterstand – dunkler Bogen in der Wand.',
+  ROCK_ARCH: 'Archebogen/natürlicher Felsbogen – freistehender Fels mit offenem Durchgang, keine gebaute Brücke und keine dunkle Höhle.',
   BACKWATER: 'Rückstrom/Walze – Gefahrenstelle unterhalb einer Stufe, Spiralpfeil.',
   STONE_BRIDGE: 'Steinbrücke über der Schlucht – Bogen mit Geländer.',
   WOODEN_BRIDGE: 'Holzbrücke/Steg über der Schlucht.',
-  STONE_HOUSE: 'Gebäude, Hütte oder Stall am Rand der Schlucht.',
+  STONE_HOUSE: 'Einzelnes Haus oder Hütte am Rand der Schlucht.',
+  WOODEN_BARN: 'Holzscheune/Stall – Holzbau mit grossem, zweiflügeligem Tor unter einem Giebeldach.',
+  VILLAGE: 'Dorf/Ortschaft – Gruppe mehrerer Häuser mit Dächern.',
+  CHURCH: 'Kirche/Kapelle – Gebäude mit Kirchturm und Kreuz.',
+  WOODEN_BENCH: 'Holzbank – Sitzfläche und Rückenlehne aus Holzlatten auf zwei Beinen.',
   RADIO_MAST: 'Funkmast – Gittermast mit Antennen, dient als Orientierungspunkt.',
   LIFT_MAST: 'Liftmast/Seilbahnstütze mit Querträger und Rollen.',
   HELICOPTER: 'Helikopter – Punktsymbol mit Hauptrotor, Heckrotor, Kabine und Kufen.',

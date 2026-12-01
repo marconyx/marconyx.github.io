@@ -1887,6 +1887,38 @@ test('Helikopter lässt sich als Punktsymbol platzieren und per Undo/Redo wieder
   assert.equal(topoToJson(state.topo), after);
 });
 
+test('neue Bildmotive lassen sich über die Palette einfügen, auswählen, skalieren und rückgängig machen', () => {
+  for (const type of ['ROCK_ARCH', 'WOODEN_BARN', 'VILLAGE', 'CHURCH', 'WOODEN_BENCH']) {
+    state.topo = createEmptyTopo();
+    state.selection = { kind: 'segment', segmentIndex: 0 };
+    elementById('topo-name').dispatch('input');
+    const before = topoToJson(state.topo);
+    const button = elementById('symbol-palette').descendants()
+      .find((node) => node.tagName === 'BUTTON' && node.textContent === i18n.translateSymbolLabel(type, 'de'));
+    assert.ok(button, `${type}: Palette`);
+    button.dispatch('click');
+    const placed = state.topo.segments[0].elements.at(-1);
+    assert.equal(placed.type, type);
+    assert.equal(placed.horizontal_end_rel_to_segment_start, null);
+    assert.equal(placed.vertical_end_rel_to_segment_start, null);
+    assert.equal(state.selection.kind, 'element');
+    const after = topoToJson(state.topo);
+    const fields = elementById('inspector').descendants();
+    const size = fields.filter((node) => node.tagName === 'INPUT' && node.type === 'number').at(-1);
+    assert.ok(size, `${type}: Grösse`);
+    size.value = '2';
+    size.dispatch('change');
+    assert.equal(placed.size, 2);
+    assert.match(svg(), /scale\(2\)/);
+    elementById('btn-undo').dispatch('click');
+    assert.equal(topoToJson(state.topo), after);
+    elementById('btn-undo').dispatch('click');
+    assert.equal(topoToJson(state.topo), before);
+    elementById('btn-redo').dispatch('click');
+    assert.equal(topoToJson(state.topo), after);
+  }
+});
+
 test('Rappel Guide lässt sich hinzufügen, Endpunkt ist gesetzt und unabhängig bewegbar', () => {
   state.topo = createEmptyTopo();
   state.topo.segments[0].length_in_meters = 30;
