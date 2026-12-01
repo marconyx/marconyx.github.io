@@ -18,6 +18,7 @@
 import {
   DEAD_CAPABLE_ELEMENT_TYPES,
   DEPTH_SEGMENT_TYPES,
+  InvalidPoolGravelError,
   RemovedSegmentError,
   SEGMENT_TYPES,
   WALK_TIME_ELEMENT_TYPES,
@@ -32,21 +33,21 @@ import {
   normalizeTopo,
   parseSegmentShortcutList,
   validateTopo,
-} from './model.js?v=0.33';
-import { topoFromJson, topoToJson } from './io-json.js?v=0.33';
-import { createRandomTopo } from './random-topo.js?v=0.33';
-import { topoFromXml, topoToXml } from './io-xml.js?v=0.33';
-import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.33';
-import { layoutTopo, worldToLocal } from './layout.js?v=0.33';
-import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.33';
-import { SYMBOLS, symbolOptions } from './symbols.js?v=0.33';
+} from './model.js?v=0.34';
+import { topoFromJson, topoToJson } from './io-json.js?v=0.34';
+import { createRandomTopo } from './random-topo.js?v=0.34';
+import { topoFromXml, topoToXml } from './io-xml.js?v=0.34';
+import { ShortListError, topoFromShortList, topoToShortList } from './io-shortlist.js?v=0.34';
+import { layoutTopo, worldToLocal } from './layout.js?v=0.34';
+import { legendRectFor, renderTopoSvg } from './renderer.js?v=0.34';
+import { SYMBOLS, symbolOptions } from './symbols.js?v=0.34';
 import {
   downloadBlob,
   downloadText,
   printSvg,
   slugify,
   svgToPngBlob,
-} from './exporters.js?v=0.33';
+} from './exporters.js?v=0.34';
 import {
   AI_PROVIDERS,
   LOCAL_PROXY_PORT,
@@ -62,12 +63,12 @@ import {
   providerById,
   providerStatusText,
   saveAiSettings,
-} from './ai.js?v=0.33';
-import { isPdfFile, openPdf } from './pdf.js?v=0.33';
-import { initPanelSections } from './panel-sections.js?v=0.33';
-import { initAiLock } from './ai-lock.js?v=0.33';
-import { initResponsive } from './responsive.js?v=0.33';
-import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.33';
+} from './ai.js?v=0.34';
+import { isPdfFile, openPdf } from './pdf.js?v=0.34';
+import { initPanelSections } from './panel-sections.js?v=0.34';
+import { initAiLock } from './ai-lock.js?v=0.34';
+import { initResponsive } from './responsive.js?v=0.34';
+import { contentBoundsFor, fitBoundsToPaper } from './sheet.js?v=0.34';
 import {
   DEFAULT_LANGUAGE,
   applyStaticTranslations,
@@ -78,7 +79,7 @@ import {
   translatePromptHint,
   translatePromptLabel,
   translateSymbolLabel,
-} from './i18n.js?v=0.33';
+} from './i18n.js?v=0.34';
 
 const STORAGE_KEY = 'canyon-topo-generator/state/v1';
 
@@ -103,6 +104,7 @@ let pdfDoc = null;
 // Einträge dadurch nicht über gemeinsam referenzierte Objekte verändern.
 let history = { past: [], future: [] };
 let storageProtected = false;
+let storageProtectionKey = 'status.removed_weir_storage';
 let sourcePending = false;
 let sourceSession = false;
 let ocSaveUrl = null;
@@ -205,8 +207,8 @@ function persist() {
 
 /**
  * Stellt Autosave wieder her und migriert die entfernte Stilwahl `bw` zu Farbe.
- * @returns {true|false|string} Erfolg, kein lesbarer Stand oder `removed_weir`;
- *   letzteres schützt den vorhandenen Speicher vor Überschreiben.
+ * Ungültige Kieswerte und WEIR schützen den Speicher vor Überschreiben.
+ * @returns {true|false|string} Erfolg, kein lesbarer Stand oder `removed_weir`
  */
 function restore() {
   try {
@@ -223,6 +225,11 @@ function restore() {
     state.photo.page = 1;
     return true;
   } catch (error) {
+    if (error instanceof InvalidPoolGravelError) {
+      storageProtected = true;
+      storageProtectionKey = 'status.invalid_gravel_storage';
+      return false;
+    }
     if (error instanceof RemovedSegmentError) {
       storageProtected = true;
       return 'removed_weir';
@@ -233,7 +240,7 @@ function restore() {
 
 function setStatus(message) {
   const warning = [
-    storageProtected ? t(lang(), 'status.removed_weir_storage') : '',
+    storageProtected ? t(lang(), storageProtectionKey) : '',
     sourceSession ? t(lang(), 'source.autosave_off') : '',
   ].filter(Boolean).join(' ');
   const status = $('status');
@@ -507,6 +514,7 @@ function renderInspector() {
           if (!DEPTH_SEGMENT_TYPES.has(value)) {
             segment.depth_in_meters = null;
           }
+          if (value !== 'POOL') delete segment.gravel_filled;
         }),
         true,
       ),
@@ -549,6 +557,14 @@ function renderInspector() {
         : []),
       ...(DEPTH_SEGMENT_TYPES.has(segment.type)
         ? [
+            field(
+              t(lang(), 'inspector.gravel_filled'),
+              checkboxInput(
+                segment.gravel_filled === true,
+                (value) => { segment.gravel_filled = value; },
+                'segment-gravel-filled',
+              ),
+            ),
             field(
               t(lang(), 'inspector.depth_m'),
               numberInput(
@@ -1285,7 +1301,7 @@ function shortListErrors(error, context) {
 
 async function loadExample() {
   try {
-    const response = await fetch('examples/my-canyon-inferiore.json?v=0.33');
+    const response = await fetch('examples/my-canyon-inferiore.json?v=0.34');
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const topo = topoFromJson(await response.text());
     pushHistory();
@@ -2334,7 +2350,7 @@ function init() {
   syncTopoFields();
   render();
   fitZoom();
-  setStatusKey(restored === 'removed_weir' ? 'status.removed_weir_storage' : restored ? 'status.restored' : 'status.ready_sentence');
+  setStatusKey(storageProtected ? storageProtectionKey : restored ? 'status.restored' : 'status.ready_sentence');
   if (source !== null || apiUrl !== null) loadStartupLinks(source, apiUrl);
 }
 

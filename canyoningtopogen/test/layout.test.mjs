@@ -1535,6 +1535,45 @@ test('Gumpen-Zeichentiefe skaliert gedämpft und begrenzt', () => {
   }
 });
 
+test('Kies verwendet exakt die Wasserform, bleibt deterministisch und begrenzt den SVG-Overhead', () => {
+  for (const mode of LAYOUT_MODES) {
+    for (const angle of [-35, 0, 35, 90, 140]) {
+      for (const depth of [null, 0, 4, 100]) {
+        const topo = normalizeTopo({
+          length_shortening_threshold_meters: 12,
+          segments: [0, 1, 2].map(() => ({
+            type: 'POOL', length_in_meters: 80, angle_in_degrees: angle,
+            depth_in_meters: depth, gravel_filled: true,
+            force_cut_row_after_this_segment: true,
+          })),
+        });
+        const data = layoutTopo(topo, { layout: mode });
+        for (const theme of ['color', 'alpiner_classic', 'eau_froide', 'pencil_sketch']) {
+          const svg = renderTopoSvg(topo, data, { theme });
+          assert.equal(svg, renderTopoSvg(topo, data, { theme }));
+          assert.equal((svg.match(/<pattern id="topo-pool-gravel"/g) || []).length, 1);
+          assert.equal((svg.match(/class="topo-pool-gravel"/g) || []).length, 3);
+          for (const p of data.placements) {
+            const clip = new RegExp(`<clipPath id="topo-pool-gravel-${p.index}"[^>]*><path d="([^"]+)"`);
+            const shape = svg.match(clip)?.[1];
+            assert.ok(shape, 'eigene Clipform pro Pool');
+            assert.ok(svg.includes(`<path d="${shape}" fill=`), 'Clipform entspricht exakt Wasserform');
+            assert.ok(p.drawnLength < p.realLength, 'Test verwendet tatsächlich verkürzte Pools');
+          }
+          const plain = structuredClone(topo);
+          plain.segments.forEach((s) => { s.gravel_filled = false; });
+          const without = renderTopoSvg(plain, layoutTopo(plain, { layout: mode }), { theme });
+          assert.ok(svg.length - without.length < 5000, 'Muster statt einzelner Kiesel pro Poolfläche');
+          plain.segments.forEach((s) => { delete s.gravel_filled; });
+          assert.equal(renderTopoSvg(plain, layoutTopo(plain, { layout: mode }), { theme }), without);
+          assert.equal(/NaN|Infinity/.test(svg), false);
+          if (depth !== null) assert.equal((svg.match(/class="topo-pool-depth"/g) || []).length, 3);
+        }
+      }
+    }
+  }
+});
+
 test('Gumpentiefe und Label passen in alle Layout-/Papiermodi ohne Zeilenkollision', () => {
   for (const mode of LAYOUT_MODES) {
     for (const paper of Object.keys(PAPER_PRESETS)) {

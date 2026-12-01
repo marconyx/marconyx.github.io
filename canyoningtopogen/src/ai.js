@@ -36,9 +36,9 @@ import {
   defaultLengthFor,
   normalizeTopo,
   todayIso,
-} from './model.js?v=0.33';
-import { SYMBOLS } from './symbols.js?v=0.33';
-import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.33';
+} from './model.js?v=0.34';
+import { SYMBOLS } from './symbols.js?v=0.34';
+import { DEFAULT_LANGUAGE, t, translateProviderLabel } from './i18n.js?v=0.34';
 
 const SETTINGS_KEY = 'canyon-topo-generator/ai/v1';
 
@@ -647,6 +647,7 @@ const SCHEMA_BLOCK = `{
       "duration_to_walk_in_min": number|null,  // nur bei WALK sinnvoll
       "wall_distance_in_meters": number,       // nur bei RAPPEL*, 0 = Seil liegt an der Wand
       "depth_in_meters": number|null,          // nur bei POOL, null = unbekannt
+      "gravel_filled": boolean,               // nur bei POOL, true = sichtbar zugekiest, sonst false
       "do_not_cut_row_after_this_segment": boolean,
       "force_cut_row_after_this_segment": boolean,
       "elements": [
@@ -749,6 +750,7 @@ EINHEITEN UND WERTEBEREICHE:
 - angle_in_degrees: 0 = flach, 90 = senkrecht, >90 = ÜBERHÄNGEND (nur bei RAPPEL* sinnvoll, typisch bis 115).
 - wall_distance_in_meters: nur bei RAPPEL, RAPPEL_DRY, RAPPEL_WET; belegte 0 = Seil liegt an der Wand. Unbekannt: Darstellungsdefault 0 mit AI-Hinweis. Bei allen anderen Typen 0.
 - depth_in_meters: nur bei POOL und nur wenn die Tiefe im Topo explizit angegeben ist; Zahl >= 0, sonst null (unbekannt). Bei allen anderen Typen immer null. Nicht aus der gezeichneten Gumpenform oder einem Foto schätzen.
+- gravel_filled: nur bei POOL; true nur bei eindeutig sichtbarer oder ausdrücklich angegebener Kiesfüllung, sonst false. Keine einzelnen STONE-Elemente als Ersatz erzeugen.
 - duration_to_walk_in_min: beim Segment nur bei WALK, sonst null. Beim Element nur bei ${[...WALK_TIME_ELEMENT_TYPES].join(', ')} – explizit angegebene Gehzeit in Minuten vom Fluchtweg bis zum sicheren Ort, unbekannt oder sonst null. Keine Gehzeit schätzen.
 - size: 1 = normal, 0.5–2 sind sinnvolle Abweichungen.
 - do_not_cut_row_after_this_segment / force_cut_row_after_this_segment: Zeilenumbruch des Topos. Im Zweifel beide false und NIE beide zugleich true am selben Segment.
@@ -779,7 +781,7 @@ ${measuredValuesText()}
 Antworte NUR mit einem JSON-Objekt, ohne Text und ohne Markdown-Codefence.
 
 Schema: canyon_name, author, duration, date ("YYYY-MM-DD"), maximum_walk_length (30, nur Legende, keine Kürzung von WALK-Segmenten), distance_of_single_line (60), legend_offset_top (0), length_shortening_threshold_meters (null = ausgeschaltet), segments[].
-Segment: type, length_in_meters, angle_in_degrees, duration_to_walk_in_min (nur WALK, sonst null), wall_distance_in_meters (nur RAPPEL*, sonst 0), depth_in_meters (number|null, nur POOL), do_not_cut_row_after_this_segment, force_cut_row_after_this_segment, elements[].
+Segment: type, length_in_meters, angle_in_degrees, duration_to_walk_in_min (nur WALK, sonst null), wall_distance_in_meters (nur RAPPEL*, sonst 0), depth_in_meters (number|null, nur POOL), gravel_filled (boolean, nur POOL: true = eindeutig zugekiest, sonst false), do_not_cut_row_after_this_segment, force_cut_row_after_this_segment, elements[].
 Element: type, horizontal_start_rel_to_segment_start, vertical_start_rel_to_segment_start, horizontal_end_rel_to_segment_start, vertical_end_rel_to_segment_start, size, text, dead, duration_to_walk_in_min.
 
 Segmenttypen: ${SEGMENT_TYPES.join(', ')}.

@@ -742,6 +742,13 @@ export const MESSAGES = {
     it: 'Il topo salvato contiene WEIR e non è stato caricato. Rimane nella memoria del browser; il salvataggio automatico è disattivato per questa sessione.',
     es: 'El topo guardado contiene WEIR y no se ha cargado. Permanece en el almacenamiento del navegador; el guardado automático está desactivado durante esta sesión.',
   },
+  'status.invalid_gravel_storage': {
+    de: 'Gespeichertes Topo enthält einen ungültigen gravel_filled-Wert und wurde nicht geladen. Es bleibt im Browserspeicher erhalten; Autosave ist in dieser Sitzung deaktiviert.',
+    en: 'The saved topo has an invalid gravel_filled value and was not loaded. It remains in browser storage; autosave is disabled for this session.',
+    fr: 'Le topo enregistré contient une valeur gravel_filled invalide et n’a pas été chargé. Il reste dans le stockage du navigateur ; la sauvegarde automatique est désactivée pour cette session.',
+    it: 'Il topo salvato contiene un valore gravel_filled non valido e non è stato caricato. Rimane nella memoria del browser; il salvataggio automatico è disattivato per questa sessione.',
+    es: 'El topo guardado contiene un valor gravel_filled no válido y no se ha cargado. Permanece en el almacenamiento del navegador; el guardado automático está desactivado durante esta sesión.',
+  },
   'shortcut.length': {
     de: 'Eine endliche Länge grösser als 0 ohne Einheit eingeben, z. B. R10 oder RW12,5.',
     en: 'Enter a finite length greater than 0 without a unit, e.g. R10 or RW12.5.',
@@ -1090,6 +1097,7 @@ export const MESSAGES = {
     es: 'Distancia a la pared (m)',
   },
   'inspector.depth_m': { de: 'Tiefe (m)', en: 'Depth (m)', fr: 'Profondeur (m)', it: 'Profondità (m)', es: 'Profundidad (m)' },
+  'inspector.gravel_filled': { de: 'zugekiest', en: 'Gravel-filled', fr: 'Rempli de gravier', it: 'Riempito di ghiaia', es: 'Relleno de grava' },
   'inspector.force_cut_row': {
     de: 'Zeilenumbruch erzwingen',
     en: 'Force row break',

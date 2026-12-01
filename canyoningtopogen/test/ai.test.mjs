@@ -561,6 +561,19 @@ test('AI-Prompts übernehmen nur explizite POOL-Tiefen; Normalisierung erhält d
   assert.deepEqual(topo.segments.map((segment) => segment.depth_in_meters), [2.5, 0, null, null, null]);
 });
 
+test('AI kennt POOL-Kies und erhält ihn in der gemeinsamen Normalisierung', () => {
+  for (const prompt of [buildOptimizedInstructions(), buildCompactInstructions()]) {
+    assert.match(prompt, /gravel_filled/);
+    assert.match(prompt, /eindeutig/);
+  }
+  const topo = sanitizeTopoCandidate({ segments: [
+    { type: 'POOL', gravel_filled: true },
+    { type: 'POOL', gravel_filled: false },
+    { type: 'POOL' },
+  ] });
+  assert.deepEqual(topo.segments.map((s) => s.gravel_filled), [true, false, false]);
+});
+
 test('die optimierte Vorlage erklärt Rolle, Vorgehen, Einheiten und Ausgabe', () => {
   const prompt = buildOptimizedInstructions();
   assert.match(prompt, /Canyoning-Topo-Experte/);
@@ -661,7 +674,7 @@ test('optimiertes Ausgabeschema bleibt exakt beim normalisierten Topo-Vertrag', 
   const schema = buildOptimizedInstructions().split('Exakt dieses Schema, alle Felder vorhanden:\n')[1]
     .split('\nSEGMENTTYPEN')[0];
   const fields = [...schema.matchAll(/"([a-z_]+)":/g)].map((match) => match[1]);
-  const normalized = normalizeTopo({ segments: [{ type: 'WALK', elements: [{ type: 'STONE' }] }] });
+  const normalized = normalizeTopo({ segments: [{ type: 'POOL', elements: [{ type: 'STONE' }] }] });
   assert.deepEqual(fields, [
     ...Object.keys(normalized),
     ...Object.keys(normalized.segments[0]),

@@ -328,6 +328,15 @@ try {
   assert.equal(storage.get('canyon-topo-generator/state/v1'), persisted);
   assert.match(elementById('status').textContent, /Zeile 2:.*Unbekanntes Kürzel/);
   for (const [name, text] of [
+    ['invalid-gravel.json', JSON.stringify({ segments: [{ type: 'POOL', gravel_filled: 'unknown' }] })],
+    ['invalid-gravel.xml', '<topo><segment type="POOL" gravel_filled="unknown"/></topo>'],
+  ]) {
+    await open(name, text);
+    assert.equal(topoToJson(state.topo), imported);
+    assert.equal(storage.get('canyon-topo-generator/state/v1'), persisted);
+    assert.match(elementById('status').textContent, /gravel_filled/);
+  }
+  for (const [name, text] of [
     ['old.json', JSON.stringify({ segments: [{ type: 'WALK' }, { type: 'WEIR', depth_in_meters: 4 }] })],
     ['old.xml', '<topo><segment type="WALK"/><segment type="WEIR" depth_in_meters="4"/></topo>'],
     ['old.txt', 'R10\nWE4'],
@@ -1652,6 +1661,33 @@ test('Tiefe (m) erscheint nur bei POOL', () => {
   }
 });
 
+test('zugekiest ist nur für POOL editierbar, mit Undo/Redo und Autosave', () => {
+  selectFirstSegmentAs('POOL');
+  assert.ok(inspectorHasField('zugekiest'));
+  const input = elementById('segment-gravel-filled');
+  assert.equal(input.type, 'checkbox');
+  assert.equal(input.checked, false);
+  input.checked = true;
+  input.dispatch('change');
+  assert.equal(state.topo.segments[0].gravel_filled, true);
+  assert.match(svg(), /class="topo-pool-gravel"/);
+  assert.equal(JSON.parse(localStorage.getItem('canyon-topo-generator/state/v1')).topo.segments[0].gravel_filled, true);
+  elementById('btn-undo').dispatch('click');
+  assert.equal(state.topo.segments[0].gravel_filled, false);
+  assert.doesNotMatch(svg(), /class="topo-pool-gravel"/);
+  elementById('btn-redo').dispatch('click');
+  assert.equal(state.topo.segments[0].gravel_filled, true);
+  assert.match(svg(), /class="topo-pool-gravel"/);
+  selectFirstSegmentAs('POOL');
+  for (const type of ['WALK', 'RAPPEL', 'RAPPEL_DRY', 'RAPPEL_WET', 'JUMP', 'SLIDE', 'CLIMB']) {
+    const select = elementById('inspector').descendants().find((node) => node.tagName === 'SELECT');
+    select.value = type;
+    select.dispatch('change');
+    assert.equal(inspectorHas('segment-gravel-filled'), false, type);
+    assert.equal(state.topo.segments[0].gravel_filled, undefined);
+  }
+});
+
 test('Tiefe wirkt sofort auf die Gumpe; leer, negativ und ungültig bedeuten unbekannt', () => {
   selectFirstSegmentAs('POOL');
   state.topo.segments[0].depth_in_meters = null;
@@ -2401,6 +2437,22 @@ test('ohne matchMedia (Desktop/Tests) bleibt alles sichtbar und die App ist verd
 }
 
 /* --------------------------------------- XML-Link beim Start */
+
+{
+  const key = 'canyon-topo-generator/state/v1';
+  const invalid = JSON.stringify({ topo: { segments: [{ type: 'POOL', gravel_filled: 'unknown' }] } });
+  storage.set(key, invalid);
+  const restored = await import('../src/app.js?restore-invalid-gravel');
+  test('ungültiger Kies-Autosave wird gemeldet und vor Überschreiben geschützt', () => {
+    assert.equal(storage.get(key), invalid);
+    assert.ok(restored.state.topo.segments.every((segment) => segment.gravel_filled !== true));
+    assert.match(elementById('status').textContent, /gravel_filled.*Autosave/);
+    const handler = elementById('btn-new-default').listeners.get('click').at(-1);
+    handler({ target: elementById('btn-new-default') });
+    assert.equal(storage.get(key), invalid);
+    assert.match(elementById('status').textContent, /gravel_filled.*Autosave/);
+  });
+}
 
 {
   const key = 'canyon-topo-generator/state/v1';

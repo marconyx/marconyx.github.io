@@ -15,7 +15,7 @@ Tastaturfokus mit Enter/Leertaste die vollständige Meldung. Das Popup lässt si
 mit Escape oder **Schliessen** verlassen.
 
 Das Stylesheet, der JS-Einstiegspunkt, alle lokalen Modulimporte sowie PDF.js
-und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.33`). Bei
+und sein Worker tragen dieselbe Versionsnummer als URL-Query (`?v=0.34`). Bei
 jedem Versionswechsel müssen alle diese Queries mit erhöht werden; ein Test
 prüft die Übereinstimmung. So kann eine neue HTML-Version nicht versehentlich
 ältere Browser-Cache-Versionen der Module verwenden.
@@ -624,6 +624,23 @@ quadratische Kurve selbst ist flacher. Der Platz für Gumpe und Beschriftung wir
 im Layout berücksichtigt. Ohne Angabe bleibt die bisherige Zeichentiefe `2.2`.
 Die AI übernimmt nur explizit im Topo angegebene Tiefen, sie schätzt keine.
 Zufalls-Topos enthalten gelegentlich Gumpentiefen von 1 bis 8 Metern.
+
+Nur bei **POOL** gibt es im Inspector die Checkbox **zugekiest** (standardmässig
+aus). Sie zeichnet graue, abgerundete Kiesel unter dem Wasser, geclippt auf die
+tatsächlich gezeichnete Beckenform, auch bei Tiefe, Neigung und Längenkürzung.
+Alle Stile sowie SVG, PNG und Druck verwenden dieselbe deterministische,
+platzsparende SVG-Musterfüllung. Wasserband, Umrandung und Labels bleiben sichtbar.
+Die Option gehört zu Undo/Redo und Autosave. JSON/XML schreiben `gravel_filled`
+nur bei `true`; `false` und fehlend bedeuten aus und bleiben beim Export ausgelassen.
+JSON akzeptiert Booleans sowie die vorhandene Boolean-Konvention `"true"`/`"false"`;
+XML zusätzlich die XSD-Booleanwerte `1`/`0`. Andere Werte (auch `null`, Zahlen
+oder unbekannte Strings im JSON) weisen den gesamten Import mit Fehlermeldung
+zurück, statt Daten still zu verändern. Bei anderen/ unbekannten Segmenttypen
+bleibt das Feld als unbekannte Erweiterung unverändert erhalten und wird nicht
+gerendert. Ein Typwechsel von POOL weg entfernt die Option wie die Tiefe.
+Die AI setzt sie nur bei eindeutiger Kiesfüllung.
+Auch ein ungültiger Autosave bleibt erhalten; eine sichtbare Warnung meldet,
+dass Wiederherstellung und weiteres Autosave für diese Sitzung ausgesetzt sind.
 
 ### XML
 

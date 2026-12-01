@@ -42,6 +42,40 @@ const infrastructureTypes = Object.keys(infrastructure);
 const landmarkTypes = ['ROCK_ARCH', 'WOODEN_BARN', 'VILLAGE', 'CHURCH', 'WOODEN_BENCH'];
 
 let passed = 0;
+
+test('POOL-Kies: JSON/XML-Roundtrip, Defaults und explizite Importfehler', () => {
+  for (const value of [undefined, false, true, 'true', 'false']) {
+    const topo = normalizeTopo({ segments: [{ type: 'POOL', gravel_filled: value }] });
+    const expected = value === true || value === 'true';
+    assert.equal(topo.segments[0].gravel_filled, expected);
+    for (const restored of [topoFromJson(topoToJson(topo)), topoFromXml(topoToXml(topo))]) {
+      assert.equal(restored.segments[0].gravel_filled, expected);
+    }
+    assert.equal(topoToJson(topo).includes('gravel_filled'), expected);
+    assert.equal(topoToXml(topo).includes('gravel_filled'), expected);
+    const checked = spawnSync('xmllint', ['--noout', '--schema', xsdPath, '-'], {
+      encoding: 'utf8', input: topoToXml(topo),
+    });
+    if (checked.error?.code !== 'ENOENT') assert.equal(checked.status, 0, checked.stderr);
+  }
+  for (const value of [null, 0, 1, '', 'yes', 'TRUE', [], {}]) {
+    assert.throws(() => topoFromJson({ segments: [{ type: 'POOL', gravel_filled: value }] }), /gravel_filled/);
+  }
+  for (const [value, expected] of [['1', true], ['0', false], ['true', true], ['false', false]]) {
+    assert.equal(topoFromXml(`<topo><segment type="POOL" gravel_filled="${value}"/></topo>`).segments[0].gravel_filled, expected);
+  }
+  assert.throws(() => topoFromXml('<topo><segment type="POOL" gravel_filled="unknown"/></topo>'), /gravel_filled/);
+  for (const type of ['WALK', 'FUTURE_POOL']) {
+    const topo = topoFromJson({ segments: [{ type, gravel_filled: 'future-value' }] });
+    assert.equal(topo.segments[0].gravel_filled, undefined);
+    assert.equal(topoToJsonObject(topo).segments[0].gravel_filled, 'future-value');
+    assert.equal(topoToJsonObject(topoFromXml(topoToXml(topo))).segments[0].gravel_filled, 'future-value');
+    const xml = `<topo><segment type="${type}" gravel_filled="1"/></topo>`;
+    assert.equal(topoToJsonObject(topoFromXml(xml)).segments[0].gravel_filled, '1');
+  }
+  assert.match(readFileSync(xsdPath, 'utf8'), /name="gravel_filled" type="xs:boolean" default="false"/);
+});
+
 function test(name, fn) {
   try {
     fn();

@@ -1,7 +1,7 @@
 /**
  * Import/Export im Canyon-Explore-JSON-Format (verlustfreier Round-Trip).
  */
-import { normalizeTopo } from './model.js?v=0.33';
+import { normalizeTopo } from './model.js?v=0.34';
 
 /**
  * Baut das JSON-Objekt in der Feldreihenfolge des Originalformats.
@@ -74,6 +74,9 @@ export function topoToJsonObject(topo) {
       }
       if (segment.depth_in_meters != null) {
         segmentOut.depth_in_meters = segment.depth_in_meters;
+      }
+      if (segment.type === 'POOL' && segment.gravel_filled === true) {
+        segmentOut.gravel_filled = true;
       }
       return { ...segmentOut, ...segment._extra };
     }),

@@ -8,7 +8,7 @@
  *  - null-Werte      : Attribut wird weggelassen
  *  - unbekannte Felder: als JSON im Attribut `extra`
  */
-import { normalizeTopo } from './model.js?v=0.33';
+import { normalizeTopo } from './model.js?v=0.34';
 
 const ROOT_NUMBER_FIELDS = [
   'maximum_walk_length',
@@ -98,6 +98,7 @@ export function topoToXml(topo) {
           : null,
       ],
       ['depth_in_meters', segment.depth_in_meters],
+      ['gravel_filled', segment.type === 'POOL' && segment.gravel_filled === true ? 'true' : null],
       ...SEGMENT_BOOL_FIELDS.map((field) => [field, segment[field]]),
       ...extraAttr(segment),
     ]);
@@ -235,6 +236,12 @@ export function topoFromXml(xml) {
         );
       }
       currentSegment.depth_in_meters = tag.attributes.depth_in_meters;
+      if (tag.attributes.gravel_filled !== undefined) {
+        const value = tag.attributes.gravel_filled;
+        currentSegment.gravel_filled = currentSegment.type === 'POOL'
+          ? value === '1' ? true : value === '0' ? false : value
+          : value;
+      }
       for (const field of SEGMENT_BOOL_FIELDS) {
         currentSegment[field] = tag.attributes[field] === 'true';
       }

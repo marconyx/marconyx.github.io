@@ -10,18 +10,18 @@
  * separat ohne Auswahl-/Drag-Markierungen erzeugt. Sichtbare Nutztexte werden
  * vor dem Einfügen in SVG escaped.
  */
-import { SEGMENT_LABELS, WATER_SEGMENT_TYPES } from './model.js?v=0.33';
+import { SEGMENT_LABELS, WATER_SEGMENT_TYPES } from './model.js?v=0.34';
 import {
   symbolFor,
   renderUnknownSymbol,
   renderEauFroideSymbol,
   renderEauFroideRange,
   EAU_FROIDE_PALETTE,
-} from './symbols.js?v=0.33';
+} from './symbols.js?v=0.34';
 import {
   DEFAULT_LANGUAGE,
   translateLegendLabel,
-} from './i18n.js?v=0.33';
+} from './i18n.js?v=0.34';
 import {
   PAPER_PRESETS,
   contentBoundsFor,
@@ -37,7 +37,7 @@ import {
   paperPreset,
   poolDepthLabelFor,
   poolDrawingDepthOf,
-} from './sheet.js?v=0.33';
+} from './sheet.js?v=0.34';
 
 export { PAPER_PRESETS };
 
@@ -355,6 +355,38 @@ function waterShapeFor(placement) {
   const midY = Math.max(start.y, end.y) + poolDrawingDepthOf(placement.segment);
   const surfaceY = Math.min(start.y, end.y);
   return `M ${start.x} ${start.y} Q ${midX} ${midY} ${end.x} ${end.y} L ${end.x} ${surfaceY} L ${start.x} ${surfaceY} Z`;
+}
+
+function gravelPatternFor(theme) {
+  const stones = [
+    [0.18, 0.18, 0.19, 0.14, -18, '#999b99'],
+    [0.57, 0.16, 0.2, 0.15, 12, '#7b7f80'],
+    [0.96, 0.19, 0.18, 0.16, -24, '#adb0ad'],
+    [0.36, 0.5, 0.21, 0.15, 22, '#aaa9a4'],
+    [0.8, 0.51, 0.23, 0.16, -12, '#888c8d'],
+    [-0.14, 0.19, 0.18, 0.16, -24, '#adb0ad'],
+  ];
+  return `<pattern id="topo-pool-gravel" patternUnits="userSpaceOnUse" width="1.1" height="0.68">
+    ${stones.map(([x, y, rx, ry, angle, fill]) =>
+      `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${angle} ${x} ${y})" fill="${theme.sketch ? '#c1c1be' : fill}" stroke="${theme.terrainLine}" stroke-width="${theme.sketch ? 0.025 : 0.035}"/>`,
+    ).join('')}
+  </pattern>`;
+}
+
+function waterFor(placement, theme) {
+  const shape = waterShapeFor(placement);
+  const outline = `stroke="${theme.terrainLine}" stroke-width="${theme.eauFroide ? 0.07 : 0.1}"`;
+  const water = `<path d="${shape}" fill="${theme.water}" ${outline}/>`;
+  if (placement.segment.gravel_filled !== true) return water;
+  const { start, end, index } = placement;
+  const surfaceY = Math.min(start.y, end.y);
+  const height = Math.abs(end.y - start.y) + poolDrawingDepthOf(placement.segment);
+  const top = surfaceY + Math.min(0.35, height * 0.12);
+  // Exakte Wasserform einschliesslich Neigung, Tiefe und Verkürzung.
+  return `${water}<defs><clipPath id="topo-pool-gravel-${index}" clipPathUnits="userSpaceOnUse"><path d="${shape}"/></clipPath></defs>
+    <g class="topo-pool-gravel" clip-path="url(#topo-pool-gravel-${index})">
+      <rect x="${Math.min(start.x, end.x)}" y="${top}" width="${Math.abs(end.x - start.x)}" height="${height}" fill="url(#topo-pool-gravel)"/>
+    </g><path d="${shape}" fill="none" ${outline}/>`;
 }
 
 function cascadePathFor(placement) {
@@ -678,8 +710,7 @@ export function renderTopoSvg(topo, layout, options = {}) {
       const water = row.placements
         .filter((placement) => WATER_SEGMENT_TYPES.has(placement.segment.type))
         .map(
-          (placement) =>
-            `<path d="${waterShapeFor(placement)}" fill="${theme.water}" stroke="${theme.terrainLine}" stroke-width="${theme.eauFroide ? 0.07 : 0.1}"/>`,
+          (placement) => waterFor(placement, theme),
         )
         .join('');
 
@@ -759,7 +790,7 @@ export function renderTopoSvg(topo, layout, options = {}) {
   font-family="Helvetica, Arial, sans-serif">
   <defs>
     ${gradientDefs}
-    ${theme.eauFroide ? MARBLE_PATTERN : ''}${theme.sketch ? SKETCH_HATCH_PATTERN : ''}
+    ${theme.eauFroide ? MARBLE_PATTERN : ''}${theme.sketch ? SKETCH_HATCH_PATTERN : ''}${topo.segments.some((segment) => segment.type === 'POOL' && segment.gravel_filled === true) ? gravelPatternFor(theme) : ''}
     <marker id="topo-arrow" viewBox="0 0 10 10" refX="9" refY="5"
             markerWidth="5" markerHeight="5" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="${theme.accent}"/>

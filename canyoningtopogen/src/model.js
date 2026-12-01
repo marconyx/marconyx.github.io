@@ -330,6 +330,12 @@ export function createSegment(type = 'WALK', overrides = {}) {
   return normalizeSegment({ type, ...overrides });
 }
 
+export class InvalidPoolGravelError extends TypeError {
+  constructor() {
+    super('POOL: gravel_filled must be true or false.');
+  }
+}
+
 /**
  * Vereinheitlicht Segment-Rohdaten. Die Gehzeit bleibt auch bei anderen
  * Segmenttypen für einen späteren Typwechsel erhalten. Wandabstand und Tiefe
@@ -341,6 +347,10 @@ export function createSegment(type = 'WALK', overrides = {}) {
  */
 export function normalizeSegment(raw) {
   const type = String(raw?.type ?? 'WALK');
+  if (type === 'POOL' && raw?.gravel_filled !== undefined &&
+      ![true, false, 'true', 'false'].includes(raw.gravel_filled)) {
+    throw new InvalidPoolGravelError();
+  }
   const segment = {
     type,
     length_in_meters: num(raw?.length_in_meters, defaultLengthFor(type)),
@@ -358,6 +368,7 @@ export function normalizeSegment(raw) {
           raw.depth_in_meters.trim() !== ''))
         ? nonNegativeOrNull(raw.depth_in_meters)
         : null,
+    ...(type === 'POOL' ? { gravel_filled: bool(raw?.gravel_filled) } : {}),
     do_not_cut_row_after_this_segment: bool(
       raw?.do_not_cut_row_after_this_segment,
     ),
@@ -369,7 +380,8 @@ export function normalizeSegment(raw) {
       : [],
   };
   const extra = collectExtra(raw, SEGMENT_KNOWN_KEYS);
-  if (extra) segment._extra = extra;
+  if (type === 'POOL' && extra) delete extra.gravel_filled;
+  if (extra && Object.keys(extra).length) segment._extra = extra;
   return segment;
 }
 
